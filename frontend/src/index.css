@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-surface-light text-secondary-800 dark:bg-surface-dark dark:text-slate-100 font-sans antialiased transition-colors duration-300;
+  }
+
+  #root {
+    @apply min-h-screen;
+  }
+}
+
+@layer components {
+  /* Glassmorphism card used across the app */
+  .glass-card {
+    @apply bg-glass-light dark:bg-glass-dark backdrop-blur-xl border border-white/40 dark:border-white/10 shadow-glass dark:shadow-glass-dark rounded-2xl;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 font-semibold text-white shadow-glow transition-all duration-200 hover:bg-primary-700 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none disabled:hover:translate-y-0;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-secondary-200 dark:border-white/15 bg-white/70 dark:bg-white/5 px-6 py-3 font-semibold text-secondary-800 dark:text-white backdrop-blur-md transition-all duration-200 hover:border-primary hover:text-primary dark:hover:text-accent-300 hover:-translate-y-0.5 active:translate-y-0;
+  }
+
+  .btn-accent {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-6 py-3 font-semibold text-white shadow-lg transition-all duration-200 hover:bg-accent-600 hover:-translate-y-0.5 active:translate-y-0;
+  }
+
+  .input-field {
+    @apply w-full rounded-xl border border-secondary-200 dark:border-white/10 bg-white/80 dark:bg-white/5 px-4 py-3 text-sm text-secondary-800 dark:text-white placeholder:text-secondary-400 dark:placeholder:text-slate-500 outline-none transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/20;
+  }
+
+  .section-heading {
+    @apply text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-secondary-900 dark:text-white;
+  }
+
+  .section-subheading {
+    @apply mt-4 text-base sm:text-lg text-secondary-500 dark:text-slate-400 max-w-2xl;
+  }
+
+  /* Skeleton loader shimmer */
+  .skeleton {
+    @apply relative overflow-hidden rounded-xl bg-secondary-200/70 dark:bg-white/10;
+  }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0 -translate-x-full animate-shimmer;
+    background-image: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+  }
+  .dark .skeleton::after {
+    background-image: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+  }
+}

@@ -1,0 +1,178 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { UserCircle, KeyRound, Save, LogOut } from 'lucide-react';
+import FormField from '../../components/common/FormField';
+import Alert from '../../components/common/Alert';
+import Spinner from '../../components/common/Spinner';
+import LocationPicker from '../../components/dashboard/LocationPicker';
+import { updateProfile, changePassword, logout, clearAuthFeedback } from '../../store/slices/authSlice';
+
+const DONOR_TYPES = [
+  { value: 'restaurant', label: 'Restaurant' },
+  { value: 'hotel', label: 'Hotel' },
+  { value: 'catering', label: 'Catering Service' },
+  { value: 'individual', label: 'Individual' },
+  { value: 'other', label: 'Other' },
+];
+
+const toLocationValue = (location) => {
+  if (!location?.coordinates?.length) return null;
+  const [lng, lat] = location.coordinates;
+  return { lat, lng, address: location.address || '' };
+};
+
+const Profile = () => {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const { user, actionStatus, actionError, actionMessage } = useSelector((state) => state.auth);
+
+  const [profileForm, setProfileForm] = useState(() => ({
+    name: user?.name || '',
+    phone: user?.phone || '',
+    organizationName: user?.donorProfile?.organizationName || '',
+    donorType: user?.donorProfile?.donorType || '',
+  }));
+  const [location, setLocation] = useState(() => toLocationValue(user?.location));
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [passwordErrors, setPasswordErrors] = useState({});
+  const [activeForm, setActiveForm] = useState(null);
+
+  useEffect(() => () => dispatch(clearAuthFeedback()), [dispatch]);
+
+  useEffect(() => {
+    if (actionStatus.changePassword === 'succeeded') {
+      const timer = setTimeout(() => {
+        dispatch(logout());
+        navigate('/login');
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [actionStatus.changePassword, dispatch, navigate]);
+
+  const isSavingProfile = actionStatus.updateProfile === 'loading';
+  const isChangingPassword = actionStatus.changePassword === 'loading';
+
+  const profileFeedback = useMemo(
+    () => (activeForm === 'profile' ? { error: actionError, message: actionMessage, status: actionStatus.updateProfile } : {}),
+    [activeForm, actionError, actionMessage, actionStatus.updateProfile]
+  );
+  const passwordFeedback = useMemo(
+    () => (activeForm === 'password' ? { error: actionError, message: actionMessage, status: actionStatus.changePassword } : {}),
+    [activeForm, actionError, actionMessage, actionStatus.changePassword]
+  );
+
+  const updateProfileField = (key) => (e) => setProfileForm((prev) => ({ ...prev, [key]: e.target.value }));
+  const updatePasswordField = (key) => (e) => {
+    setPasswordForm((prev) => ({ ...prev, [key]: e.target.value }));
+    setPasswordErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
+
+  const handleProfileSubmit = (e) => {
+    e.preventDefault();
+    setActiveForm('profile');
+    dispatch(clearAuthFeedback());
+    dispatch(
+      updateProfile({
+        name: profileForm.name.trim(),
+        phone: profileForm.phone.trim() || undefined,
+        organizationName: profileForm.organizationName.trim(),
+        donorType: profileForm.donorType || undefined,
+        locationLat: location?.lat,
+        locationLng: location?.lng,
+        locationAddress: location?.address?.trim(),
+      })
+    );
+  };
+
+  const handlePasswordSubmit = (e) => {
+    e.preventDefault();
+    const errors = {};
+    if (!passwordForm.currentPassword) errors.currentPassword = 'Current password is required';
+    if (passwordForm.newPassword.length < 8) errors.newPassword = 'New password must be at least 8 characters';
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) errors.confirmPassword = 'Passwords do not match';
+    setPasswordErrors(errors);
+    if (Object.keys(errors).length) return;
+
+    setActiveForm('password');
+    dispatch(clearAuthFeedback());
+    dispatch(changePassword({ currentPassword: passwordForm.currentPassword, newPassword: passwordForm.newPassword }));
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div>
+        <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
+          <UserCircle size={14} aria-hidden="true" /> Profile
+        </p>
+        <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">Account settings</h1>
+        <p className="mt-2 text-sm text-secondary-500 dark:text-slate-400">Keep your details up to date so NGOs and volunteers can reach you.</p>
+      </div>
+
+      <form onSubmit={handleProfileSubmit} className="glass-card space-y-5 p-6">
+        <h2 className="text-lg font-bold text-secondary-900 dark:text-white">Personal &amp; organisation details</h2>
+        {profileFeedback.error && <Alert variant="error">{profileFeedback.error}</Alert>}
+        {profileFeedback.message && profileFeedback.status === 'succeeded' && <Alert variant="success">{profileFeedback.message}</Alert>}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Full name" id="name" required>
+            <input id="name" type="text" className="input-field" value={profileForm.name} onChange={updateProfileField('name')} />
+          </FormField>
+          <FormField label="Phone number" id="phone" hint="Optional — e.g. +911234567890">
+            <input id="phone" type="tel" className="input-field" value={profileForm.phone} onChange={updateProfileField('phone')} />
+          </FormField>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Organisation name" id="organizationName" hint="Optional — restaurant, hotel, catering business, etc.">
+            <input id="organizationName" type="text" className="input-field" value={profileForm.organizationName} onChange={updateProfileField('organizationName')} />
+          </FormField>
+          <FormField label="Donor type" id="donorType">
+            <select id="donorType" className="input-field" value={profileForm.donorType} onChange={updateProfileField('donorType')}>
+              <option value="">Select a type</option>
+              {DONOR_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </select>
+          </FormField>
+        </div>
+
+        <FormField label="Default pickup location" hint="Used to pre-fill the pickup spot when you create a new donation">
+          <LocationPicker value={location} onChange={setLocation} />
+        </FormField>
+
+        <button type="submit" disabled={isSavingProfile} className="btn-primary">
+          {isSavingProfile ? <Spinner size={18} /> : <Save size={18} aria-hidden="true" />}
+          {isSavingProfile ? 'Saving…' : 'Save changes'}
+        </button>
+      </form>
+
+      <form onSubmit={handlePasswordSubmit} className="glass-card space-y-5 p-6">
+        <h2 className="inline-flex items-center gap-2 text-lg font-bold text-secondary-900 dark:text-white">
+          <KeyRound size={18} className="text-primary" aria-hidden="true" /> Change password
+        </h2>
+        {passwordFeedback.error && <Alert variant="error">{passwordFeedback.error}</Alert>}
+        {passwordFeedback.message && passwordFeedback.status === 'succeeded' && (
+          <Alert variant="success">{passwordFeedback.message} Signing you out…</Alert>
+        )}
+
+        <FormField label="Current password" id="currentPassword" error={passwordErrors.currentPassword} required>
+          <input id="currentPassword" type="password" className="input-field" value={passwordForm.currentPassword} onChange={updatePasswordField('currentPassword')} />
+        </FormField>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="New password" id="newPassword" error={passwordErrors.newPassword} required hint="At least 8 characters">
+            <input id="newPassword" type="password" className="input-field" value={passwordForm.newPassword} onChange={updatePasswordField('newPassword')} />
+          </FormField>
+          <FormField label="Confirm new password" id="confirmPassword" error={passwordErrors.confirmPassword} required>
+            <input id="confirmPassword" type="password" className="input-field" value={passwordForm.confirmPassword} onChange={updatePasswordField('confirmPassword')} />
+          </FormField>
+        </div>
+
+        <button type="submit" disabled={isChangingPassword} className="btn-secondary">
+          {isChangingPassword ? <Spinner size={18} /> : <LogOut size={18} aria-hidden="true" />}
+          {isChangingPassword ? 'Updating…' : 'Change password & sign out'}
+        </button>
+      </form>
+    </div>
+  );
+};
+
+export default Profile;

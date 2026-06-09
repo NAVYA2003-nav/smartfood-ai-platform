@@ -1,0 +1,42 @@
+{
+  "name": "SmartFood AI",
+  "short_name": "SmartFood",
+  "description": "Intelligent Food Redistribution & Hunger Prediction Platform. Reduce food waste, feed lives.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#2563EB",
+  "background_color": "#F8FAFC",
+  "lang": "en",
+  "categories": ["food", "social", "utilities"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Donate Food",
+      "short_name": "Donate",
+      "description": "Log a new food donation",
+      "url": "/donor/donate",
+      "icons": [{ "src": "/favicon.svg", "sizes": "any" }]
+    },
+    {
+      "name": "Available Food",
+      "short_name": "Browse",
+      "description": "Browse available food donations",
+      "url": "/ngo/available-food",
+      "icons": [{ "src": "/favicon.svg", "sizes": "any" }]
+    }
+  ]
+}

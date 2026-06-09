@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /register
+Allow: /forgot-password
+
+# Private dashboard routes — do not index
+Disallow: /donor/
+Disallow: /ngo/
+Disallow: /volunteer/
+Disallow: /admin/
+Disallow: /api/
+Disallow: /verify-email
+Disallow: /reset-password
+
+# Sitemap
+Sitemap: https://smartfoodai.app/sitemap.xml
