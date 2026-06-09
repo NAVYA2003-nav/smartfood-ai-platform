@@ -120,6 +120,67 @@ exports.getHistory = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { payments, total, page, pages: Math.ceil(total / limit) } });
 });
 
+// POST /api/payments/webhook — called by Razorpay's servers (NOT the frontend)
+// Razorpay signs the raw request body with RAZORPAY_WEBHOOK_SECRET.
+// Must be registered BEFORE express.json() middleware (raw body needed).
+exports.razorpayWebhook = async (req, res) => {
+  try {
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (webhookSecret) {
+      const sig = req.headers['x-razorpay-signature'];
+      const generated = crypto
+        .createHmac('sha256', webhookSecret)
+        .update(req.body) // raw Buffer from express.raw()
+        .digest('hex');
+      if (!sig || generated !== sig) {
+        return res.status(400).json({ success: false, message: 'Invalid webhook signature' });
+      }
+    }
+
+    let event;
+    try {
+      event = JSON.parse(req.body.toString());
+    } catch {
+      return res.status(400).json({ success: false, message: 'Invalid JSON payload' });
+    }
+
+    const entity = event.payload?.payment?.entity;
+    switch (event.event) {
+      case 'payment.captured':
+        if (entity?.order_id) {
+          await Payment.findOneAndUpdate(
+            { razorpayOrderId: entity.order_id },
+            { status: 'paid', razorpayPaymentId: entity.id }
+          );
+        }
+        break;
+      case 'payment.failed':
+        if (entity?.order_id) {
+          await Payment.findOneAndUpdate(
+            { razorpayOrderId: entity.order_id },
+            { status: 'failed' }
+          );
+        }
+        break;
+      case 'refund.processed':
+        if (entity?.payment_id) {
+          await Payment.findOneAndUpdate(
+            { razorpayPaymentId: entity.payment_id },
+            { status: 'refunded' }
+          );
+        }
+        break;
+      default:
+        break;
+    }
+
+    res.json({ success: true, received: true });
+  } catch (err) {
+    console.error('Razorpay webhook error:', err.message);
+    res.status(500).json({ success: false, message: 'Webhook processing failed' });
+  }
+};
+
 // GET /api/payments/admin-stats  (admin only)
 exports.getAdminStats = asyncHandler(async (req, res) => {
   const [totalRevenue, byPurpose, recent] = await Promise.all([

@@ -3,7 +3,6 @@ import { useSelector } from 'react-redux';
 import { Routes, Route, Link, useLocation } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import useAuthBootstrap from './hooks/useAuthBootstrap';
-import useSocket from './hooks/useSocket';
 import Spinner from './components/common/Spinner';
 import PageTransition from './components/common/PageTransition';
 import ProtectedRoute from './components/common/ProtectedRoute';
@@ -114,7 +113,6 @@ const SplashScreen = () => (
 
 function App() {
   useAuthBootstrap();
-  useSocket();
   const bootstrapped = useSelector((state) => state.auth.bootstrapped);
   const user = useSelector((state) => state.auth.user);
   const location = useLocation();

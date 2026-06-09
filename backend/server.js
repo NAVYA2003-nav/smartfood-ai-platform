@@ -3,10 +3,14 @@ require('dotenv').config();
 const http = require('http');
 const { Server } = require('socket.io');
 
+const { initSentry } = require('./config/sentry');
 const app = require('./app');
 const connectDB = require('./config/db');
 const ensureAdmin = require('./utils/ensureAdmin');
 const Delivery = require('./models/Delivery');
+
+// Sentry must init before any other code runs so it captures startup errors
+initSentry();
 
 const PORT = process.env.PORT || 5000;
 
@@ -76,10 +80,29 @@ io.on('connection', (socket) => {
   });
 });
 
+async function setupRedisAdapter(ioServer) {
+  const redisUrl = process.env.REDIS_URL;
+  if (!redisUrl) return;
+  try {
+    const { createAdapter } = require('@socket.io/redis-adapter');
+    const Redis = require('ioredis');
+    const pub = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1, enableReadyCheck: false });
+    const sub = pub.duplicate();
+    await Promise.all([pub.connect(), sub.connect()]);
+    ioServer.adapter(createAdapter(pub, sub));
+    console.log('✅ Socket.io Redis adapter active');
+    pub.on('error', (e) => console.warn('Redis pub error:', e.message));
+    sub.on('error', (e) => console.warn('Redis sub error:', e.message));
+  } catch (err) {
+    console.warn('⚠️  Redis unavailable — using in-memory adapter:', err.message);
+  }
+}
+
 const start = async () => {
   try {
     await connectDB();
     await ensureAdmin();
+    await setupRedisAdapter(io);
 
     server.listen(PORT, () => {
       console.log(`SmartFood AI API listening on port ${PORT} [${process.env.NODE_ENV || 'development'}]`);

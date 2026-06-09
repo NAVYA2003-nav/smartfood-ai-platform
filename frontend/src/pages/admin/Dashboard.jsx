@@ -7,6 +7,7 @@ import {
 } from 'recharts';
 import StatCard from '../../components/dashboard/StatCard';
 import { SkeletonStatGrid } from '../../components/common/SkeletonLoader';
+import AIInsightsWidget from '../../components/admin/AIInsightsWidget';
 import { fetchOverview, fetchAnalytics } from '../../store/slices/adminSlice';
 import useSocket from '../../hooks/useSocket';
 
@@ -207,14 +208,35 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Operations center quick links */}
-      <div className="glass-card p-6">
-        <h2 className="text-base font-bold text-secondary-900 dark:text-white">Operations Center</h2>
-        <p className="mt-1 text-sm text-secondary-500 dark:text-slate-400">
-          Use the sidebar to manage users, NGOs and volunteers, monitor live donations and deliveries, track the
-          fleet on the live map, review AI-driven analytics, export reports, audit every admin action and watch
-          system health — all from one place.
-        </p>
+      {/* AI Insights + Operations links */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <AIInsightsWidget analytics={analytics} />
+        </div>
+        <div className="glass-card p-6">
+          <h2 className="text-base font-bold text-secondary-900 dark:text-white">Operations Center</h2>
+          <p className="mt-3 text-sm text-secondary-500 dark:text-slate-400">
+            Use the sidebar to manage users, NGOs, and volunteers; monitor live donations and deliveries;
+            track the fleet on the live map; review AI-driven analytics; export reports; audit every admin
+            action; and watch system health — all from one place.
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            {[
+              { label: 'Live Map', href: '/admin/map' },
+              { label: 'Analytics', href: '/admin/analytics' },
+              { label: 'Users', href: '/admin/users' },
+              { label: 'Import Data', href: '/admin/import' },
+            ].map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="flex items-center justify-center rounded-xl border border-secondary-200/60 bg-white/40 py-2.5 text-sm font-semibold text-secondary-700 hover:border-primary/40 hover:bg-primary/5 hover:text-primary transition-colors dark:border-white/8 dark:bg-white/[0.02] dark:text-slate-300"
+              >
+                {link.label}
+              </a>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

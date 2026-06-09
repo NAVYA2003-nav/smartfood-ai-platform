@@ -81,11 +81,17 @@ export default function ChatBot() {
     if (!msg || loading) return;
 
     setInput('');
-    setMessages((prev) => [...prev, { id: Date.now(), role: 'user', text: msg }]);
+    const userMsg = { id: Date.now(), role: 'user', text: msg };
+    setMessages((prev) => [...prev, userMsg]);
     setLoading(true);
 
     try {
-      const { data } = await api.post('/chat', { message: msg });
+      // Pass last 10 messages as history so Gemini can maintain context
+      const historySnapshot = [...messages, userMsg].slice(-10).map((m) => ({
+        role: m.role,
+        text: m.text,
+      }));
+      const { data } = await api.post('/chat', { message: msg, history: historySnapshot });
       setMessages((prev) => [...prev, { id: Date.now() + 1, role: 'assistant', text: data.data.reply }]);
       if (!open) setUnread((n) => n + 1);
     } catch {
@@ -96,7 +102,7 @@ export default function ChatBot() {
     } finally {
       setLoading(false);
     }
-  }, [input, loading, open]);
+  }, [input, loading, open, messages]);
 
   const handleKey = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }

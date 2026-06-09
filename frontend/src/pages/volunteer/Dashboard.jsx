@@ -9,7 +9,24 @@ import {
 import StatCard from '../../components/dashboard/StatCard';
 import { SkeletonStatGrid } from '../../components/common/SkeletonLoader';
 import DeliveryCard from '../../components/volunteer/DeliveryCard';
+import LiveActivityFeed from '../../components/common/LiveActivityFeed';
 import { fetchVolunteerDashboard } from '../../store/slices/volunteerSlice';
+import useSocket from '../../hooks/useSocket';
+
+const VOLUNTEER_EVENTS = ['delivery:assigned', 'volunteer:location_update', 'donation:new'];
+
+const formatVolunteerEvent = (eventName, payload) => {
+  switch (eventName) {
+    case 'delivery:assigned':
+      return { title: 'New delivery assigned', detail: `Delivery ID: ${payload?.deliveryId || '—'}` };
+    case 'volunteer:location_update':
+      return { title: 'Location ping sent', detail: 'Your GPS position was updated' };
+    case 'donation:new':
+      return { title: 'New donation available', detail: payload?.foodName || 'Check the deliveries list' };
+    default:
+      return { title: eventName, detail: '' };
+  }
+};
 
 const formatRelative = (date) => {
   if (!date) return '';
@@ -32,6 +49,7 @@ const EmptyState = ({ icon: Icon, label }) => (
 
 const Dashboard = () => {
   const dispatch = useDispatch();
+  const socket = useSocket();
   const { dashboard, dashboardStatus } = useSelector((state) => state.volunteer);
 
   useEffect(() => {
@@ -158,6 +176,15 @@ const Dashboard = () => {
               ))
             )}
           </div>
+
+          {/* Live platform activity */}
+          <LiveActivityFeed
+            socket={socket}
+            events={VOLUNTEER_EVENTS}
+            formatEvent={formatVolunteerEvent}
+            title="Live Activity"
+            maxVisible={6}
+          />
         </div>
       </div>
     </div>

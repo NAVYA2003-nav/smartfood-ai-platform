@@ -16,14 +16,6 @@ const ALLOWED_MIME_TYPES = {
   'image/webp': '.webp',
 };
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, DONATION_IMAGES_DIR),
-  filename: (req, file, cb) => {
-    const ext = ALLOWED_MIME_TYPES[file.mimetype] || path.extname(file.originalname);
-    cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
-  },
-});
-
 const fileFilter = (req, file, cb) => {
   if (!ALLOWED_MIME_TYPES[file.mimetype]) {
     cb(new ApiError(400, 'Only JPEG, PNG, or WEBP images are allowed'));
@@ -31,6 +23,36 @@ const fileFilter = (req, file, cb) => {
   }
   cb(null, true);
 };
+
+// Cloudinary is active only when all three credentials are present
+const useCloudinary = !!(
+  process.env.CLOUDINARY_CLOUD_NAME &&
+  process.env.CLOUDINARY_API_KEY &&
+  process.env.CLOUDINARY_API_SECRET
+);
+
+let cloudinary = null;
+if (useCloudinary) {
+  cloudinary = require('cloudinary').v2;
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+  });
+  console.log('✅ Cloudinary configured — donation images will be stored on CDN');
+}
+
+// Memory storage when Cloudinary is active (stream buffer to API);
+// disk storage otherwise (local dev / CI).
+const storage = useCloudinary
+  ? multer.memoryStorage()
+  : multer.diskStorage({
+      destination: (req, file, cb) => cb(null, DONATION_IMAGES_DIR),
+      filename: (req, file, cb) => {
+        const ext = ALLOWED_MIME_TYPES[file.mimetype] || path.extname(file.originalname);
+        cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`);
+      },
+    });
 
 const upload = multer({
   storage,
@@ -40,11 +62,35 @@ const upload = multer({
 
 const uploadDonationImages = upload.array('images', 5);
 
-// Maps multer's saved files to the Donation model's `images: [{ url, publicId }]` shape
-const filesToImagePayload = (files = []) =>
-  files.map((file) => ({
-    url: `/uploads/donations/${file.filename}`,
-    publicId: file.filename,
-  }));
+function uploadBufferToCloudinary(buffer) {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: 'smartfood-ai/donations',
+        resource_type: 'image',
+        transformation: [
+          { width: 1280, crop: 'limit', quality: 'auto:good', fetch_format: 'auto' },
+        ],
+      },
+      (err, result) => (err ? reject(err) : resolve(result))
+    );
+    stream.end(buffer);
+  });
+}
+
+// Always returns a Promise — callers must await.
+async function filesToImagePayload(files = []) {
+  if (!files.length) return [];
+  if (!useCloudinary) {
+    return files.map((file) => ({
+      url: `/uploads/donations/${file.filename}`,
+      publicId: file.filename,
+    }));
+  }
+  const results = await Promise.all(
+    files.map((f) => uploadBufferToCloudinary(f.buffer))
+  );
+  return results.map((r) => ({ url: r.secure_url, publicId: r.public_id }));
+}
 
 module.exports = { uploadDonationImages, filesToImagePayload, DONATION_IMAGES_DIR };

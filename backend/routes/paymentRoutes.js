@@ -5,6 +5,10 @@ const validate = require('../middleware/validate');
 const { createOrder, verifyPayment, getHistory, getAdminStats } = require('../controllers/paymentController');
 
 const router = express.Router();
+
+// Note: POST /api/payments/webhook is registered in app.js before express.json()
+// (raw body needed for Razorpay HMAC verification — cannot go through this router).
+
 router.use(protect);
 
 router.post(

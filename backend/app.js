@@ -12,6 +12,8 @@ const compression = require('compression');
 const logger = require('./utils/logger');
 
 const { notFound, errorHandler } = require('./middleware/errorHandler');
+const { setupSentryErrorHandler } = require('./config/sentry');
+const { razorpayWebhook } = require('./controllers/paymentController');
 const authRoutes = require('./routes/authRoutes');
 const donationRoutes = require('./routes/donationRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
@@ -27,6 +29,10 @@ const certificateRoutes = require('./routes/certificateRoutes');
 const importRoutes = require('./routes/importRoutes');
 
 const app = express();
+
+// Razorpay webhook — registered BEFORE express.json() so the raw Buffer body is
+// intact for HMAC-SHA256 signature verification (Razorpay signs the raw request body).
+app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), razorpayWebhook);
 
 // Behind a proxy (Render/Vercel) — needed for correct rate-limit / secure cookies
 app.set('trust proxy', 1);
@@ -100,6 +106,12 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/certificates', certificateRoutes);
 app.use('/api/admin/import', importRoutes);
+
+// Sentry error handler — must be before custom errorHandler, after all routes
+setupSentryErrorHandler(app);
+
+// Note: /api/payments/webhook is registered at the top of this file (before express.json)
+// to preserve the raw body for Razorpay HMAC signature verification.
 
 // 404 + error handling
 app.use(notFound);

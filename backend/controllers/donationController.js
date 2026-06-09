@@ -43,7 +43,7 @@ const createDonation = asyncHandler(async (req, res) => {
     foodType,
     description,
     notes,
-    images: filesToImagePayload(req.files),
+    images: await filesToImagePayload(req.files),
     expiryTime,
     pickupLocation: {
       type: 'Point',
