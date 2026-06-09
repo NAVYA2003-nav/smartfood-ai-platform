@@ -9,6 +9,7 @@ const {
   logout,
   getMe,
   updateProfile,
+  updateLocation,
   verifyEmail,
   resendVerification,
   forgotPassword,
@@ -92,6 +93,21 @@ router.post('/refresh', refresh);
 router.post('/logout', protect, logout);
 
 router.get('/me', protect, getMe);
+
+// Lightweight GPS position update — called silently from LocationTracker every 30 s
+router.patch(
+  '/location',
+  protect,
+  validate([
+    body('latitude').isFloat({ min: -90, max: 90 }).withMessage('Invalid latitude'),
+    body('longitude').isFloat({ min: -180, max: 180 }).withMessage('Invalid longitude'),
+    body('address').optional({ checkFalsy: true }).isString().trim().isLength({ max: 500 }),
+    body('city').optional({ checkFalsy: true }).isString().trim().isLength({ max: 100 }),
+    body('state').optional({ checkFalsy: true }).isString().trim().isLength({ max: 100 }),
+    body('country').optional({ checkFalsy: true }).isString().trim().isLength({ max: 100 }),
+  ]),
+  updateLocation
+);
 
 router.patch(
   '/me',

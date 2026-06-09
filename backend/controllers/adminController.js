@@ -736,14 +736,16 @@ const getDeliveriesMonitor = asyncHandler(async (req, res) => {
 // @desc   Snapshot of every real, located donor / NGO / volunteer plus active
 //         deliveries — the frontend polls this every 10s for the live map.
 // @route  GET /api/admin/live-map
+const ONLINE_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes
+
 const getLiveMap = asyncHandler(async (req, res) => {
   const [donorDocs, ngoDocs, volunteerDocs, activeDeliveries] = await Promise.all([
-    User.find({ role: 'donor' }).select('name location donorProfile.organizationName').limit(300),
+    User.find({ role: 'donor' }).select('name location donorProfile.organizationName lastSeen').limit(300),
     User.find({ role: 'ngo', approvalStatus: 'approved' })
-      .select('name location ngoProfile.organizationName ngoProfile.capacity')
+      .select('name location ngoProfile.organizationName ngoProfile.capacity lastSeen')
       .limit(300),
     User.find({ role: 'volunteer', approvalStatus: 'approved' })
-      .select('name location volunteerProfile.vehicleType volunteerProfile.isAvailable')
+      .select('name location volunteerProfile.vehicleType volunteerProfile.isAvailable lastSeen')
       .limit(300),
     Delivery.find({ status: { $in: ACTIVE_DELIVERY_STATUSES } })
       .select('status pickupLocation dropoffLocation liveLocation lastLocationUpdate')
@@ -754,10 +756,14 @@ const getLiveMap = asyncHandler(async (req, res) => {
       .limit(300),
   ]);
 
+  const now = Date.now();
+
   const toMapPoint = (user, extra) => ({
     id: user._id,
     name: user.name,
     location: user.location,
+    lastSeen: user.lastSeen,
+    isOnline: user.lastSeen ? now - new Date(user.lastSeen).getTime() < ONLINE_THRESHOLD_MS : false,
     ...extra,
   });
 

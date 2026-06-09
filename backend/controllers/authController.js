@@ -357,6 +357,33 @@ const updateProfile = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Profile updated successfully', user: sanitizeUser(user) });
 });
 
+// @desc    Lightweight GPS location update — called every 30 s from LocationTracker
+// @route   PATCH /api/auth/location
+// @access  Private
+const updateLocation = asyncHandler(async (req, res) => {
+  const { latitude, longitude, address, city, state, country } = req.body;
+
+  if (typeof latitude !== 'number' || typeof longitude !== 'number') {
+    return res.status(400).json({ success: false, message: 'latitude and longitude must be numbers' });
+  }
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    return res.status(400).json({ success: false, message: 'Coordinates out of valid range' });
+  }
+
+  const fullAddress = [address, city, state, country].filter(Boolean).join(', ');
+
+  await User.findByIdAndUpdate(req.user._id, {
+    $set: {
+      'location.type': 'Point',
+      'location.coordinates': [longitude, latitude],
+      'location.address': fullAddress || '',
+      lastSeen: new Date(),
+    },
+  });
+
+  res.json({ success: true, message: 'Location updated' });
+});
+
 module.exports = {
   register,
   login,
@@ -364,6 +391,7 @@ module.exports = {
   logout,
   getMe,
   updateProfile,
+  updateLocation,
   verifyEmail,
   resendVerification,
   forgotPassword,

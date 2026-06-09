@@ -67,12 +67,16 @@ const AdminAuditLogs   = lazy(() => import('./pages/admin/AuditLogs'));
 const AdminSystemHealth = lazy(() => import('./pages/admin/SystemHealth'));
 const AdminAiCenter    = lazy(() => import('./pages/admin/AiCenter'));
 
-/* ── New Module-9 pages ───────────────────────────────────────── */
+/* ── Module-9 pages ───────────────────────────────────────────── */
 const DonateMoney = lazy(() => import('./pages/payments/DonateMoney'));
 const CertificateDownload = lazy(() => import('./pages/certificates/CertificateDownload'));
 
-/* ── ChatBot (always visible when logged in) ──────────────────── */
+/* ── Module-11 pages ──────────────────────────────────────────── */
+const AdminImportCenter = lazy(() => import('./pages/admin/ImportCenter'));
+
+/* ── Always-visible widgets ───────────────────────────────────── */
 import ChatBot from './components/common/ChatBot';
+import LocationTracker from './components/common/LocationTracker';
 
 /* ─────────────────────────────────────────────────────────────── */
 const PageLoader = () => (
@@ -195,6 +199,7 @@ function App() {
                 <Route path="audit-logs" element={<AdminAuditLogs />} />
                 <Route path="system-health" element={<AdminSystemHealth />} />
                 <Route path="ai-center" element={<AdminAiCenter />} />
+                <Route path="import" element={<AdminImportCenter />} />
               </Route>
             </Route>
 
@@ -202,6 +207,9 @@ function App() {
           </Routes>
         </AnimatePresence>
       </Suspense>
+
+      {/* GPS location tracker — runs silently every 30 s for all logged-in users */}
+      {user && <LocationTracker />}
 
       {/* Floating chatbot — visible to authenticated users */}
       {user && <ChatBot />}

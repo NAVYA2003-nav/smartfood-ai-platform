@@ -16,6 +16,14 @@ const LAYERS = [
   { key: 'activeDeliveries', label: 'Active deliveries', icon: Truck, color: '#a855f7', swatch: 'bg-[#a855f7]' },
 ];
 
+const formatLastSeen = (lastSeen) => {
+  if (!lastSeen) return 'Never';
+  const diff = Math.floor((Date.now() - new Date(lastSeen).getTime()) / 60000);
+  if (diff < 1) return 'Just now';
+  if (diff < 60) return `${diff} min ago`;
+  return `${Math.floor(diff / 60)} hr ago`;
+};
+
 const toLatLng = (point) =>
   Array.isArray(point?.coordinates) && point.coordinates.length === 2 && point.coordinates.some((c) => c !== 0)
     ? [point.coordinates[1], point.coordinates[0]]
@@ -129,7 +137,13 @@ const LiveMap = () => {
               </span>
               <span className="min-w-0">
                 <span className="block text-sm font-semibold text-secondary-900 dark:text-white">{layer.label}</span>
-                <span className="block text-xs text-secondary-400 dark:text-slate-500">{count} live</span>
+                <span className="block text-xs text-secondary-400 dark:text-slate-500">
+            {count} located
+            {layer.key !== 'activeDeliveries' && (() => {
+              const online = (liveMap?.[layer.key] || []).filter((u) => u.isOnline).length;
+              return online > 0 ? <span className="ml-1 text-success">· {online} online</span> : null;
+            })()}
+          </span>
               </span>
             </button>
           );
@@ -152,11 +166,14 @@ const LiveMap = () => {
                 const pos = toLatLng(d.location);
                 if (!pos) return null;
                 return (
-                  <CircleMarker key={`donor-${d.id}`} center={pos} radius={9} pathOptions={{ color: '#fff', weight: 2, fillColor: '#f97316', fillOpacity: 0.9 }}>
+                  <CircleMarker key={`donor-${d.id}`} center={pos} radius={d.isOnline ? 11 : 8} pathOptions={{ color: d.isOnline ? '#16a34a' : '#fff', weight: 2, fillColor: '#f97316', fillOpacity: d.isOnline ? 1 : 0.6 }}>
                     <Popup>
                       <p className="font-semibold">{d.name}</p>
                       {d.organizationName && <p className="text-xs">{d.organizationName}</p>}
                       <p className="text-xs text-secondary-500">Donor</p>
+                      <p className={`text-xs font-semibold mt-1 ${d.isOnline ? 'text-green-600' : 'text-secondary-400'}`}>
+                        {d.isOnline ? '🟢 Online now' : `⚫ ${formatLastSeen(d.lastSeen)}`}
+                      </p>
                     </Popup>
                   </CircleMarker>
                 );
@@ -166,11 +183,14 @@ const LiveMap = () => {
                 const pos = toLatLng(n.location);
                 if (!pos) return null;
                 return (
-                  <CircleMarker key={`ngo-${n.id}`} center={pos} radius={10} pathOptions={{ color: '#fff', weight: 2, fillColor: '#0ea5e9', fillOpacity: 0.9 }}>
+                  <CircleMarker key={`ngo-${n.id}`} center={pos} radius={n.isOnline ? 12 : 9} pathOptions={{ color: n.isOnline ? '#16a34a' : '#fff', weight: 2, fillColor: '#0ea5e9', fillOpacity: n.isOnline ? 1 : 0.6 }}>
                     <Popup>
                       <p className="font-semibold">{n.organizationName || n.name}</p>
                       <p className="text-xs">Daily capacity: {n.capacity || 0} meals</p>
                       <p className="text-xs text-secondary-500">NGO</p>
+                      <p className={`text-xs font-semibold mt-1 ${n.isOnline ? 'text-green-600' : 'text-secondary-400'}`}>
+                        {n.isOnline ? '🟢 Online now' : `⚫ ${formatLastSeen(n.lastSeen)}`}
+                      </p>
                     </Popup>
                   </CircleMarker>
                 );
@@ -180,11 +200,14 @@ const LiveMap = () => {
                 const pos = toLatLng(v.location);
                 if (!pos) return null;
                 return (
-                  <CircleMarker key={`vol-${v.id}`} center={pos} radius={8} pathOptions={{ color: '#fff', weight: 2, fillColor: v.isAvailable ? '#16a34a' : '#94a3b8', fillOpacity: 0.9 }}>
+                  <CircleMarker key={`vol-${v.id}`} center={pos} radius={v.isOnline ? 10 : 7} pathOptions={{ color: v.isOnline ? '#16a34a' : '#fff', weight: 2, fillColor: v.isAvailable ? '#16a34a' : '#94a3b8', fillOpacity: v.isOnline ? 1 : 0.6 }}>
                     <Popup>
                       <p className="font-semibold">{v.name}</p>
                       <p className="text-xs">{v.vehicleType || 'Vehicle n/a'} · {v.isAvailable ? 'Available' : 'Unavailable'}</p>
                       <p className="text-xs text-secondary-500">Volunteer</p>
+                      <p className={`text-xs font-semibold mt-1 ${v.isOnline ? 'text-green-600' : 'text-secondary-400'}`}>
+                        {v.isOnline ? '🟢 Online now' : `⚫ ${formatLastSeen(v.lastSeen)}`}
+                      </p>
                     </Popup>
                   </CircleMarker>
                 );

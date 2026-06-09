@@ -19,6 +19,7 @@ import {
   X,
   LogOut,
   ShieldCheck,
+  Upload,
 } from 'lucide-react';
 import Logo from '../common/Logo';
 import ThemeToggle from '../common/ThemeToggle';
@@ -38,6 +39,7 @@ const NAV_ITEMS = [
   { to: '/admin/audit-logs', label: 'Audit Logs', icon: ScrollText },
   { to: '/admin/system-health', label: 'System Health', icon: Activity },
   { to: '/admin/ai-center', label: 'AI Centre', icon: Brain },
+  { to: '/admin/import', label: 'Import Data', icon: Upload },
 ];
 
 const navLinkClasses = ({ isActive }) =>

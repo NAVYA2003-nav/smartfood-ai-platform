@@ -119,6 +119,9 @@ const userSchema = new mongoose.Schema(
     refreshTokenHash: { type: String, select: false },
 
     lastLoginAt: { type: Date },
+
+    // Updated every time the user's GPS position is reported (30 s cadence from LocationTracker)
+    lastSeen: { type: Date },
   },
   { timestamps: true }
 );

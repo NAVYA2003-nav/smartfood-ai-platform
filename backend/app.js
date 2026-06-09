@@ -24,6 +24,7 @@ const statsRoutes = require('./routes/statsRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
 const chatRoutes = require('./routes/chatRoutes');
 const certificateRoutes = require('./routes/certificateRoutes');
+const importRoutes = require('./routes/importRoutes');
 
 const app = express();
 
@@ -98,6 +99,7 @@ app.use('/api/stats', statsRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/certificates', certificateRoutes);
+app.use('/api/admin/import', importRoutes);
 
 // 404 + error handling
 app.use(notFound);
