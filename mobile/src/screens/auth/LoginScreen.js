@@ -83,20 +83,6 @@ export default function LoginScreen({ navigation }) {
             <Text style={[s.rowText, s.linkBold]}>Register</Text>
           </TouchableOpacity>
         </View>
-
-        {/* Demo accounts */}
-        <View style={s.demoBox}>
-          <Text style={s.demoTitle}>Demo accounts</Text>
-          {[
-            ['donor@demo.com', 'Donor'],
-            ['ngo@demo.com', 'NGO'],
-            ['volunteer@demo.com', 'Volunteer'],
-          ].map(([em, label]) => (
-            <TouchableOpacity key={em} onPress={() => { setEmail(em); setPassword('Demo@1234'); }}>
-              <Text style={s.demoItem}>{label}: {em}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
       </View>
     </KeyboardAvoidingView>
   );
@@ -128,7 +114,4 @@ const s = StyleSheet.create({
   row:         { flexDirection: 'row', justifyContent: 'center', marginTop: 10 },
   rowText:     { fontSize: 14, color: '#64748B' },
   linkBold:    { color: BRAND, fontWeight: '700' },
-  demoBox:     { marginTop: 28, backgroundColor: '#FFF7ED', borderRadius: 12, padding: 14 },
-  demoTitle:   { fontSize: 12, fontWeight: '700', color: '#FF6B35', marginBottom: 6, textTransform: 'uppercase' },
-  demoItem:    { fontSize: 12, color: '#0F172A', paddingVertical: 3 },
 });

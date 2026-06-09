@@ -88,14 +88,14 @@ export default function DonorDashboard({ navigation }) {
       ) : donations.map((d) => (
         <View key={d._id} style={s.card}>
           <View style={s.cardTop}>
-            <Text style={s.cardTitle} numberOfLines={1}>{d.title}</Text>
+            <Text style={s.cardTitle} numberOfLines={1}>{d.foodName}</Text>
             <View style={[s.statusBadge, { backgroundColor: STATUS_COLOR[d.status] + '20' }]}>
               <Text style={[s.statusText, { color: STATUS_COLOR[d.status] }]}>
                 {d.status.replace(/_/g, ' ')}
               </Text>
             </View>
           </View>
-          <Text style={s.cardSub}>{d.quantity} servings · {d.foodType}</Text>
+          <Text style={s.cardSub}>{d.quantity} {d.unit || 'servings'} · {d.category}</Text>
           <Text style={s.cardDate}>{new Date(d.createdAt).toLocaleDateString('en-IN')}</Text>
         </View>
       ))}

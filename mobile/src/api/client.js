@@ -1,8 +1,9 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
-// Point to your backend — update for production
-export const BASE_URL = __DEV__ ? 'http://192.168.1.x:5000/api' : 'https://api.smartfoodai.com/api';
+// Android emulator: 10.0.2.2 → physical device: set your LAN IP via EXPO_PUBLIC_API_URL
+export const BASE_URL = process.env.EXPO_PUBLIC_API_URL
+  || (__DEV__ ? 'http://10.0.2.2:5000/api' : 'https://api.smartfoodai.com/api');
 
 const client = axios.create({
   baseURL: BASE_URL,

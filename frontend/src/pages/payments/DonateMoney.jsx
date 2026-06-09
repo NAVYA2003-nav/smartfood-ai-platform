@@ -46,6 +46,24 @@ export default function DonateMoney() {
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [downloadingId, setDownloadingId] = useState(null);
+
+  const downloadReceipt = async (paymentId) => {
+    setDownloadingId(paymentId);
+    try {
+      const res = await api.get(`/payments/receipt/${paymentId}`, { responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `receipt-${paymentId.slice(-8)}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error('Could not download receipt');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   const amount = custom ? parseInt(custom, 10) : selected;
   const meals = Math.floor(amount / 10);
@@ -217,14 +235,26 @@ export default function DonateMoney() {
                   <p className="text-sm text-secondary-400 dark:text-slate-500 text-center py-4">No donations yet</p>
                 ) : (
                   history.map((p) => (
-                    <div key={p._id} className="flex items-center justify-between py-2.5 border-b border-secondary-100 dark:border-white/5 last:border-0">
-                      <div>
+                    <div key={p._id} className="flex items-center justify-between py-2.5 border-b border-secondary-100 dark:border-white/5 last:border-0 gap-2">
+                      <div className="min-w-0">
                         <p className="text-xs font-semibold text-secondary-700 dark:text-slate-200">₹{p.amount}</p>
                         <p className="text-[10px] text-secondary-400">{p.purpose?.replace(/_/g, ' ')}</p>
                       </div>
-                      <span className={`badge ${p.status === 'paid' ? 'badge-success' : 'badge-warning'} text-[10px]`}>
-                        {p.status}
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        <span className={`badge ${p.status === 'paid' ? 'badge-success' : 'badge-warning'} text-[10px]`}>
+                          {p.status}
+                        </span>
+                        {p.status === 'paid' && (
+                          <button
+                            onClick={() => downloadReceipt(p._id)}
+                            disabled={downloadingId === p._id}
+                            title="Download receipt"
+                            className="text-[10px] text-primary hover:text-primary/80 font-semibold disabled:opacity-50"
+                          >
+                            {downloadingId === p._id ? '…' : '⬇ PDF'}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))
                 )}

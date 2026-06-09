@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const asyncHandler = require('express-async-handler');
+const PDFDocument = require('pdfkit');
 const Payment = require('../models/Payment');
 
 const MEAL_PRICE = 10; // ₹10 = 1 meal
@@ -180,6 +181,98 @@ exports.razorpayWebhook = async (req, res) => {
     res.status(500).json({ success: false, message: 'Webhook processing failed' });
   }
 };
+
+// GET /api/payments/receipt/:paymentId  — PDF receipt
+exports.downloadReceipt = asyncHandler(async (req, res) => {
+  const payment = await Payment.findOne({ _id: req.params.paymentId, user: req.user._id })
+    .populate('user', 'name email')
+    .lean();
+
+  if (!payment) return res.status(404).json({ success: false, message: 'Payment not found' });
+
+  const doc = new PDFDocument({ size: 'A4', margin: 0 });
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="receipt-${payment._id}.pdf"`);
+  doc.pipe(res);
+
+  const BRAND = '#E23744';
+  const DARK = '#0F172A';
+  const SLATE = '#64748B';
+  const LIGHT = '#F8FAFC';
+  const BORDER = '#E2E8F0';
+  const pw = doc.page.width;
+
+  // Background
+  doc.rect(0, 0, pw, doc.page.height).fill(LIGHT);
+  doc.rect(0, 0, pw, 140).fill(BRAND);
+  doc.rect(0, 0, 8, doc.page.height).fill('#B91C1C');
+
+  // Header
+  doc.fillColor('white').fontSize(22).font('Helvetica-Bold').text('SmartFood AI', 52, 36);
+  doc.fontSize(10).font('Helvetica').fillColor('rgba(255,255,255,0.8)').text('Donation Receipt', 52, 64);
+
+  const receiptNo = `SFAI-RCP-${payment._id.toString().slice(-8).toUpperCase()}`;
+  doc.fontSize(10).text(receiptNo, pw - 200, 50, { align: 'right', width: 148 });
+  doc.fontSize(9).text(new Date(payment.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }), pw - 200, 70, { align: 'right', width: 148 });
+
+  const badge = payment.status === 'paid' ? '✓ PAID' : payment.status.toUpperCase();
+  const badgeColor = payment.status === 'paid' ? '#06D6A0' : '#F59E0B';
+  doc.rect(pw - 100, 96, 60, 22).fill(badgeColor);
+  doc.fontSize(9).font('Helvetica-Bold').fillColor('white').text(badge, pw - 96, 102, { width: 52, align: 'center' });
+
+  // Donor info
+  let y = 176;
+  doc.fontSize(10).font('Helvetica-Bold').fillColor(BRAND).text('DONOR INFORMATION', 52, y, { characterSpacing: 1 });
+  y += 18;
+
+  const infoLeft = [['Name', payment.user?.name || 'N/A'], ['Email', payment.user?.email || 'N/A']];
+  infoLeft.forEach(([label, value]) => {
+    doc.rect(52, y, pw - 104, 44).fill('white').stroke(BORDER).lineWidth(0.5);
+    doc.fillColor(SLATE).fontSize(9).font('Helvetica').text(label, 66, y + 8);
+    doc.fillColor(DARK).fontSize(12).font('Helvetica-Bold').text(value, 66, y + 22);
+    y += 54;
+  });
+
+  // Payment details
+  y += 8;
+  doc.fontSize(10).font('Helvetica-Bold').fillColor(BRAND).text('PAYMENT DETAILS', 52, y, { characterSpacing: 1 });
+  y += 18;
+
+  const detailCols = [
+    ['Amount Donated', `₹${payment.amount.toLocaleString('en-IN')}`],
+    ['Meals Sponsored', `${payment.mealsSponsored || 0}`],
+    ['Purpose', (payment.purpose || 'food_donation').replace(/_/g, ' ')],
+    ['Payment ID', payment.razorpayPaymentId || payment._id.toString().slice(-8)],
+  ];
+
+  const colW = (pw - 120) / 2;
+  for (let i = 0; i < detailCols.length; i++) {
+    const [label, value] = detailCols[i];
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const cx = 52 + col * (colW + 16);
+    const cy = y + row * 60;
+    doc.rect(cx, cy, colW, 50).fill('white').stroke(BORDER).lineWidth(0.5);
+    doc.fillColor(SLATE).fontSize(9).font('Helvetica').text(label, cx + 14, cy + 8);
+    doc.fillColor(DARK).fontSize(12).font('Helvetica-Bold').text(String(value), cx + 14, cy + 24, { width: colW - 28, ellipsis: true });
+  }
+  y += Math.ceil(detailCols.length / 2) * 60 + 12;
+
+  // Thank you box
+  y += 8;
+  doc.roundedRect(52, y, pw - 104, 60, 8).fill(`${BRAND}10`);
+  doc.fillColor(BRAND).fontSize(12).font('Helvetica-Bold').text('Thank you for your generous donation! 🍱', 66, y + 12);
+  doc.fillColor(SLATE).fontSize(10).font('Helvetica')
+    .text(`Your contribution of ₹${payment.amount.toLocaleString('en-IN')} helps sponsor ${payment.mealsSponsored || 0} meals.`, 66, y + 32, { width: pw - 132 });
+
+  // Footer
+  const ph = doc.page.height;
+  doc.moveTo(52, ph - 64).lineTo(pw - 52, ph - 64).lineWidth(1).stroke(BORDER);
+  doc.fontSize(8).fillColor(SLATE).font('Helvetica')
+    .text('This is a computer-generated receipt. Verify at smartfoodai.com/verify', 52, ph - 50, { align: 'center', width: pw - 104 });
+
+  doc.end();
+});
 
 // GET /api/payments/admin-stats  (admin only)
 exports.getAdminStats = asyncHandler(async (req, res) => {

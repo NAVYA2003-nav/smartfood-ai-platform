@@ -27,6 +27,7 @@ const paymentRoutes = require('./routes/paymentRoutes');
 const chatRoutes = require('./routes/chatRoutes');
 const certificateRoutes = require('./routes/certificateRoutes');
 const importRoutes = require('./routes/importRoutes');
+const pushRoutes = require('./routes/pushRoutes');
 
 const app = express();
 
@@ -106,6 +107,7 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/certificates', certificateRoutes);
 app.use('/api/admin/import', importRoutes);
+app.use('/api/push', pushRoutes);
 
 // Sentry error handler — must be before custom errorHandler, after all routes
 setupSentryErrorHandler(app);

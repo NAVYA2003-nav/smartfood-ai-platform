@@ -9,6 +9,8 @@ const Notification = require('../models/Notification');
 const AuditLog = require('../models/AuditLog');
 const { ApiError } = require('../middleware/errorHandler');
 const { recordAudit } = require('../utils/auditLog');
+const sendEmail = require('../utils/sendEmail');
+const emailTemplates = require('../utils/emailTemplates');
 const { buildCsv, buildPdf } = require('../utils/reportBuilder');
 const { distanceKmBetween, scoreExpiryUrgency, expiryRiskLabel } = require('../services/recommendationService');
 
@@ -439,6 +441,13 @@ const approveNgo = asyncHandler(async (req, res) => {
   const io = req.app.get('io');
   if (io) io.to(String(ngo._id)).emit('account:approved', {});
 
+  // Send approval email (non-blocking)
+  const tpl = emailTemplates.ngoApproved({
+    name: ngo.name,
+    organizationName: ngo.ngoProfile?.organizationName || ngo.name,
+  });
+  sendEmail({ to: ngo.email, ...tpl, type: 'ngoApproved' }).catch(() => {});
+
   res.json({ success: true, message: 'NGO approved successfully', data: ngo });
 });
 
@@ -471,6 +480,14 @@ const rejectNgo = asyncHandler(async (req, res) => {
     message: `Rejected NGO "${ngo.ngoProfile?.organizationName || ngo.name}": ${ngo.approvalNote}`,
     req,
   });
+
+  // Send rejection email (non-blocking)
+  const tpl = emailTemplates.ngoRejected({
+    name: ngo.name,
+    organizationName: ngo.ngoProfile?.organizationName || ngo.name,
+    reason: ngo.approvalNote,
+  });
+  sendEmail({ to: ngo.email, ...tpl, type: 'ngoRejected' }).catch(() => {});
 
   res.json({ success: true, message: 'NGO rejected successfully', data: ngo });
 });

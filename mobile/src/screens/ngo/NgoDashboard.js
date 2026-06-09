@@ -77,11 +77,14 @@ export default function NgoDashboard({ navigation }) {
         <View style={s.empty}><Text style={s.emptyText}>No food available near you right now.</Text></View>
       ) : food.map((d) => (
         <View key={d._id} style={s.card}>
-          <Text style={s.cardTitle}>{d.title}</Text>
-          <Text style={s.cardSub}>{d.quantity} servings · {d.foodType}</Text>
+          <Text style={s.cardTitle}>{d.foodName}</Text>
+          <Text style={s.cardSub}>{d.quantity} {d.unit || 'servings'} · {d.category}</Text>
           {d.distanceKm && <Text style={s.cardDist}>{d.distanceKm.toFixed(1)} km away</Text>}
-          <TouchableOpacity style={[s.acceptBtn, { backgroundColor: BRAND + '15', borderColor: BRAND + '30' }]}>
-            <Text style={[s.acceptBtnText, { color: BRAND }]}>View Details</Text>
+          <TouchableOpacity
+            style={[s.acceptBtn, { backgroundColor: BRAND + '15', borderColor: BRAND + '30' }]}
+            onPress={() => navigation.navigate('AvailableFood')}
+          >
+            <Text style={[s.acceptBtnText, { color: BRAND }]}>Browse All →</Text>
           </TouchableOpacity>
         </View>
       ))}

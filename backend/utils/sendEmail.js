@@ -1,49 +1,72 @@
 const nodemailer = require('nodemailer');
+const logger = require('./logger');
 
-let cachedTransporter = null;
+// Support both EMAIL_* (preferred) and legacy SMTP_* env var naming
+const cfg = () => ({
+  host: process.env.EMAIL_HOST || process.env.SMTP_HOST,
+  port: Number(process.env.EMAIL_PORT || process.env.SMTP_PORT) || 587,
+  user: process.env.EMAIL_USER || process.env.SMTP_USER,
+  pass: process.env.EMAIL_PASS || process.env.SMTP_PASS,
+  from: process.env.EMAIL_FROM,
+});
+
+let _transporter = null;
 
 const getTransporter = () => {
-  if (cachedTransporter) return cachedTransporter;
+  if (_transporter) return _transporter;
+  const { host, port, user, pass } = cfg();
+  if (!host || !user || !pass) return null;
 
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    return null; // Email not configured — caller should handle gracefully
-  }
-
-  cachedTransporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT) || 587,
-    secure: Number(process.env.SMTP_PORT) === 465,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
+  _transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: { user, pass },
+    pool: true,
+    maxConnections: 5,
+    maxMessages: 100,
   });
 
-  return cachedTransporter;
+  return _transporter;
 };
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 /**
- * Sends an email. If SMTP is not configured (e.g. local dev without credentials),
- * logs the message to the console instead of throwing, so auth flows remain testable.
+ * Send an email with automatic retry (3 attempts, exponential backoff).
+ * Falls back to console log in development when SMTP is not configured.
+ *
+ * @param {{ to, subject, html, text, type? }} opts
+ * @returns {{ delivered: boolean, messageId?: string, reason?: string }}
  */
-const sendEmail = async ({ to, subject, html, text }) => {
+const sendEmail = async ({ to, subject, html, text, type = 'email' }, retries = 3) => {
   const transporter = getTransporter();
+  const { user, from } = cfg();
 
   if (!transporter) {
-    console.warn('[sendEmail] SMTP not configured — logging email instead of sending.');
-    console.warn(`[sendEmail] To: ${to} | Subject: ${subject}\n${text || html}`);
+    logger.warn(`[email] SMTP not configured — skipped ${type} to ${to}`);
+    if (process.env.NODE_ENV !== 'production') {
+      logger.debug(`[email] Subject: ${subject}\n${text || '(html only)'}`);
+    }
     return { delivered: false, reason: 'smtp_not_configured' };
   }
 
-  await transporter.sendMail({
-    from: process.env.EMAIL_FROM || `"SmartFood AI" <${process.env.SMTP_USER}>`,
-    to,
-    subject,
-    html,
-    text,
-  });
+  const fromAddr = from || `"SmartFood AI" <${user}>`;
 
-  return { delivered: true };
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      const info = await transporter.sendMail({ from: fromAddr, to, subject, html, text });
+      logger.info(`[email] Sent (${type})`, { to, subject, messageId: info.messageId, attempt });
+      return { delivered: true, messageId: info.messageId };
+    } catch (err) {
+      logger.warn(`[email] Attempt ${attempt}/${retries} failed (${type})`, { to, error: err.message });
+      if (attempt < retries) await sleep(1000 * 2 ** (attempt - 1)); // 1s → 2s → 4s
+      else {
+        logger.error(`[email] All retries exhausted (${type})`, { to, error: err.message });
+        return { delivered: false, reason: 'send_failed', error: err.message };
+      }
+    }
+  }
 };
 
 module.exports = sendEmail;

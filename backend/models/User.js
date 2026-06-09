@@ -122,6 +122,15 @@ const userSchema = new mongoose.Schema(
 
     // Updated every time the user's GPS position is reported (30 s cadence from LocationTracker)
     lastSeen: { type: Date },
+
+    // Push notification tokens — one per device/browser
+    pushTokens: [
+      {
+        token: { type: String, required: true },
+        platform: { type: String, enum: ['expo', 'web', 'fcm'], default: 'expo' },
+        addedAt: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true }
 );

@@ -10,7 +10,7 @@ import client from '../../api/client';
 
 const BRAND = '#06D6A0';
 
-export default function VolunteerDashboard() {
+export default function VolunteerDashboard({ navigation }) {
   const dispatch = useDispatch();
   const user = useSelector((s) => s.auth.user);
   const [data, setData] = useState(null);
@@ -114,15 +114,20 @@ export default function VolunteerDashboard() {
       {deliveries.length === 0 ? (
         <View style={s.empty}><Text style={s.emptyText}>No active deliveries. Toggle availability to get assigned.</Text></View>
       ) : deliveries.map((d) => (
-        <View key={d._id} style={s.card}>
+        <TouchableOpacity
+          key={d._id}
+          style={s.card}
+          onPress={() => navigation.navigate('DeliveryDetail', { deliveryId: d._id })}
+          activeOpacity={0.8}
+        >
           <View style={s.cardTop}>
             <Text style={s.cardTitle} numberOfLines={1}>Delivery #{d._id.slice(-6).toUpperCase()}</Text>
             <View style={[s.badge, { backgroundColor: BRAND + '20' }]}>
               <Text style={[s.badgeText, { color: BRAND }]}>{d.status.replace(/_/g, ' ')}</Text>
             </View>
           </View>
-          <Text style={s.cardSub}>Assigned {new Date(d.createdAt).toLocaleDateString('en-IN')}</Text>
-        </View>
+          <Text style={s.cardSub}>Assigned {new Date(d.createdAt).toLocaleDateString('en-IN')} → Tap to view</Text>
+        </TouchableOpacity>
       ))}
     </ScrollView>
   );

@@ -23,15 +23,21 @@ const ROLES = [
 
 const TRUST_LOGOS = ['AI-Powered', 'Real-time GPS', 'Zero Commission', 'FSSAI Compliant', '100% Free'];
 
+const FALLBACK = { mealsSaved: 2400000, totalNGOs: 320, totalVolunteers: 1950, totalDonors: 5400 };
+
 export default function Hero() {
-  const [onlineCount, setOnlineCount] = useState(null);
+  const [stats, setStats] = useState(null);
 
   useEffect(() => {
-    api.get('/stats').then(({ data }) => {
-      const d = data.data;
-      setOnlineCount((d.totalDonors || 0) + (d.totalNGOs || 0) + (d.totalVolunteers || 0));
-    }).catch(() => {});
+    api.get('/stats').then(({ data }) => setStats(data.data)).catch(() => {});
   }, []);
+
+  const d = stats || FALLBACK;
+  const onlineCount = stats ? (d.totalDonors || 0) + (d.totalNGOs || 0) + (d.totalVolunteers || 0) : null;
+  const mealsDisplay = d.mealsSaved >= 1000000
+    ? `${(d.mealsSaved / 1000000).toFixed(1)}M+`
+    : `${Math.round(d.mealsSaved / 1000)}K+`;
+  const communityCount = onlineCount ? onlineCount.toLocaleString() : '8,500+';
 
   return (
     <section id="home" className="relative overflow-hidden pb-24 pt-36 sm:pt-48">
@@ -101,7 +107,7 @@ export default function Hero() {
               ))}
             </div>
             <p className="text-sm text-secondary-500 dark:text-slate-400">
-              <span className="font-bold text-secondary-900 dark:text-white">8,500+</span> donors, NGOs &amp; volunteers reducing food waste
+              <span className="font-bold text-secondary-900 dark:text-white">{communityCount}</span> donors, NGOs &amp; volunteers reducing food waste
             </p>
           </div>
         </motion.div>
@@ -121,7 +127,7 @@ export default function Hero() {
               <div className="mb-6 flex items-center justify-between">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-widest text-secondary-400 dark:text-slate-500">Live Impact</p>
-                  <p className="mt-1 text-3xl font-extrabold gradient-text">2.4M+ meals</p>
+                  <p className="mt-1 text-3xl font-extrabold gradient-text">{mealsDisplay} meals</p>
                   <p className="text-sm text-secondary-500 dark:text-slate-400">served this year via SmartFood AI</p>
                 </div>
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-gradient shadow-glow text-2xl">🍱</span>
@@ -156,8 +162,8 @@ export default function Hero() {
               <div className="mt-6 grid grid-cols-3 gap-3 border-t border-white/20 dark:border-white/8 pt-5">
                 {[
                   { label: 'Cities', value: '42+' },
-                  { label: 'NGOs', value: '320+' },
-                  { label: 'Volunteers', value: '1,950+' },
+                  { label: 'NGOs', value: `${d.totalNGOs}+` },
+                  { label: 'Volunteers', value: `${d.totalVolunteers.toLocaleString()}+` },
                 ].map((s) => (
                   <div key={s.label} className="text-center">
                     <p className="text-lg font-extrabold text-secondary-900 dark:text-white">{s.value}</p>

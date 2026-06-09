@@ -4,6 +4,7 @@ const User = require('../models/User');
 const Notification = require('../models/Notification');
 const { ApiError } = require('../middleware/errorHandler');
 const sendEmail = require('../utils/sendEmail');
+const emailTemplates = require('../utils/emailTemplates');
 const {
   signAccessToken,
   signRefreshToken,
@@ -64,12 +65,8 @@ const register = asyncHandler(async (req, res) => {
   await user.save();
 
   const verifyUrl = `${process.env.CLIENT_URL}/verify-email/${verificationToken}`;
-  await sendEmail({
-    to: user.email,
-    subject: 'Verify your SmartFood AI account',
-    html: `<p>Hi ${user.name},</p><p>Welcome to SmartFood AI! Please verify your email address by clicking the link below:</p><p><a href="${verifyUrl}">${verifyUrl}</a></p><p>This link expires in 24 hours.</p>`,
-    text: `Welcome to SmartFood AI! Verify your email: ${verifyUrl}`,
-  });
+  const verifyTpl = emailTemplates.emailVerification({ name: user.name, verifyUrl });
+  await sendEmail({ to: user.email, ...verifyTpl, type: 'emailVerification' });
 
   if (user.role === 'ngo') {
     const admins = await User.find({ role: 'admin' }).select('_id');
@@ -114,6 +111,10 @@ const verifyEmail = asyncHandler(async (req, res) => {
   user.emailVerificationExpire = undefined;
   await user.save({ validateBeforeSave: false });
 
+  // Send welcome email after verification (non-blocking)
+  const welcomeTpl = emailTemplates.welcome({ name: user.name, role: user.role });
+  sendEmail({ to: user.email, ...welcomeTpl, type: 'welcome' }).catch(() => {});
+
   res.json({ success: true, message: 'Email verified successfully. You can now log in.' });
 });
 
@@ -130,12 +131,8 @@ const resendVerification = asyncHandler(async (req, res) => {
     await user.save({ validateBeforeSave: false });
 
     const verifyUrl = `${process.env.CLIENT_URL}/verify-email/${verificationToken}`;
-    await sendEmail({
-      to: user.email,
-      subject: 'Verify your SmartFood AI account',
-      html: `<p>Verify your email: <a href="${verifyUrl}">${verifyUrl}</a></p>`,
-      text: `Verify your email: ${verifyUrl}`,
-    });
+    const resendTpl = emailTemplates.resendVerification({ name: user.name, verifyUrl });
+    await sendEmail({ to: user.email, ...resendTpl, type: 'resendVerification' });
   }
 
   res.json({ success: true, message: 'If an account with that email exists and is unverified, a new link has been sent.' });
@@ -251,12 +248,8 @@ const forgotPassword = asyncHandler(async (req, res) => {
     await user.save({ validateBeforeSave: false });
 
     const resetUrl = `${process.env.CLIENT_URL}/reset-password/${rawToken}`;
-    await sendEmail({
-      to: user.email,
-      subject: 'Reset your SmartFood AI password',
-      html: `<p>You requested a password reset. Click the link below to set a new password (valid for 1 hour):</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>If you didn't request this, you can safely ignore this email.</p>`,
-      text: `Reset your password: ${resetUrl}`,
-    });
+    const resetTpl = emailTemplates.forgotPassword({ name: user.name, resetUrl });
+    await sendEmail({ to: user.email, ...resetTpl, type: 'forgotPassword' });
   }
 
   // Always return success to avoid revealing whether an email is registered
@@ -284,6 +277,10 @@ const resetPassword = asyncHandler(async (req, res) => {
   user.passwordResetExpire = undefined;
   user.refreshTokenHash = undefined; // force re-login on all devices
   await user.save();
+
+  // Send confirmation email (non-blocking)
+  const confirmTpl = emailTemplates.passwordResetConfirm({ name: user.name });
+  sendEmail({ to: user.email, ...confirmTpl, type: 'passwordResetConfirm' }).catch(() => {});
 
   res.json({ success: true, message: 'Password reset successful. Please log in with your new password.' });
 });

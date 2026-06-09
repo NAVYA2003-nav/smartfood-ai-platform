@@ -2,7 +2,7 @@ const express = require('express');
 const { body } = require('express-validator');
 const { protect, authorize } = require('../middleware/auth');
 const validate = require('../middleware/validate');
-const { createOrder, verifyPayment, getHistory, getAdminStats } = require('../controllers/paymentController');
+const { createOrder, verifyPayment, getHistory, getAdminStats, downloadReceipt } = require('../controllers/paymentController');
 
 const router = express.Router();
 
@@ -31,6 +31,7 @@ router.post(
 );
 
 router.get('/history', getHistory);
+router.get('/receipt/:paymentId', downloadReceipt);
 router.get('/admin-stats', authorize('admin'), getAdminStats);
 
 module.exports = router;
