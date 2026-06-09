@@ -13,8 +13,17 @@ import {
 } from '../../services/authService';
 import { setStoredAccessToken } from '../../services/api';
 
-const extractErrorMessage = (error, fallback) =>
-  error?.response?.data?.message || error?.message || fallback;
+const extractErrorMessage = (error, fallback) => {
+  if (error?.code === 'ERR_NETWORK' || error?.message === 'Network Error')
+    return 'Cannot reach the server. Check your connection and try again.';
+  if (error?.code === 'ECONNABORTED') return 'Request timed out. Please try again.';
+  const serverMsg = error?.response?.data?.message;
+  if (serverMsg) return serverMsg;
+  const fieldErrors = error?.response?.data?.errors;
+  if (Array.isArray(fieldErrors) && fieldErrors.length)
+    return fieldErrors.map((e) => e.msg || e.message).join(' · ');
+  return error?.message || fallback;
+};
 
 export const register = createAsyncThunk('auth/register', async (payload, { rejectWithValue }) => {
   try {

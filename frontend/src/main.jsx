@@ -5,8 +5,8 @@ import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import store from './store'
 import App from './App.jsx'
+import { ToastProvider } from './components/common/Toast'
 
-// Register service worker for PWA support (production only)
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
@@ -19,7 +19,9 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <Provider store={store}>
       <BrowserRouter>
-        <App />
+        <ToastProvider>
+          <App />
+        </ToastProvider>
       </BrowserRouter>
     </Provider>
   </StrictMode>,

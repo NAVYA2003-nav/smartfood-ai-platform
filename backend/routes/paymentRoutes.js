@@ -1,0 +1,32 @@
+const express = require('express');
+const { body } = require('express-validator');
+const { protect, authorize } = require('../middleware/auth');
+const validate = require('../middleware/validate');
+const { createOrder, verifyPayment, getHistory, getAdminStats } = require('../controllers/paymentController');
+
+const router = express.Router();
+router.use(protect);
+
+router.post(
+  '/create-order',
+  validate([
+    body('amount').isFloat({ min: 1 }).withMessage('Amount must be at least ₹1'),
+    body('purpose').isIn(['food_donation', 'ngo_fundraise', 'sponsor_meals', 'monthly_subscription']),
+  ]),
+  createOrder
+);
+
+router.post(
+  '/verify',
+  validate([
+    body('razorpayOrderId').notEmpty(),
+    body('razorpayPaymentId').notEmpty(),
+    body('paymentId').notEmpty(),
+  ]),
+  verifyPayment
+);
+
+router.get('/history', getHistory);
+router.get('/admin-stats', authorize('admin'), getAdminStats);
+
+module.exports = router;

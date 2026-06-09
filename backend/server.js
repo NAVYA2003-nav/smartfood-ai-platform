@@ -14,7 +14,12 @@ const server = http.createServer(app);
 
 const io = new Server(server, {
   cors: {
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: process.env.NODE_ENV === 'production'
+      ? process.env.CLIENT_URL
+      : (origin, cb) => {
+          if (!origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return cb(null, true);
+          cb(new Error(`CORS blocked: ${origin}`));
+        },
     credentials: true,
   },
 });

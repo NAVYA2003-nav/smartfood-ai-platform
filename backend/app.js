@@ -20,6 +20,10 @@ const volunteerRoutes = require('./routes/volunteerRoutes');
 const deliveryRoutes = require('./routes/deliveryRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const aiRoutes = require('./routes/aiRoutes');
+const statsRoutes = require('./routes/statsRoutes');
+const paymentRoutes = require('./routes/paymentRoutes');
+const chatRoutes = require('./routes/chatRoutes');
+const certificateRoutes = require('./routes/certificateRoutes');
 
 const app = express();
 
@@ -40,13 +44,19 @@ app.use(
   })
 );
 
-// CORS — restrict to the configured client URL, allow cookies
-app.use(
-  cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
-    credentials: true,
-  })
-);
+// CORS — in dev accept any localhost port; in production use CLIENT_URL
+const allowedOrigin =
+  process.env.NODE_ENV === 'production'
+    ? process.env.CLIENT_URL
+    : (origin, cb) => {
+        // Allow any localhost/127.0.0.1 origin in development
+        if (!origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+          return cb(null, true);
+        }
+        cb(new Error(`CORS blocked: ${origin}`));
+      };
+
+app.use(cors({ origin: allowedOrigin, credentials: true }));
 
 // Body & cookie parsing
 app.use(express.json({ limit: '10mb' }));
@@ -84,6 +94,10 @@ app.use('/api/volunteer', volunteerRoutes);
 app.use('/api/deliveries', deliveryRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/stats', statsRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/chat', chatRoutes);
+app.use('/api/certificates', certificateRoutes);
 
 // 404 + error handling
 app.use(notFound);

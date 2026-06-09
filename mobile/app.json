@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "SmartFood AI",
+    "slug": "smartfood-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#E23744"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.smartfoodai.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "SmartFood AI uses your location to match donations and deliveries nearby.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Volunteers need background location for live delivery tracking."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#E23744"
+      },
+      "package": "com.smartfoodai.app",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      ["expo-location", { "locationAlwaysAndWhenInUsePermission": "Allow SmartFood AI to use your location." }],
+      ["expo-notifications", { "sounds": [] }]
+    ]
+  }
+}
