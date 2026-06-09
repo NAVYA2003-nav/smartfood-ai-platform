@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { motion } from 'framer-motion';
 import AuthLayout from '../../components/common/AuthLayout';
 import FormField from '../../components/common/FormField';
 import Alert from '../../components/common/Alert';
 import Spinner from '../../components/common/Spinner';
 import PageTransition from '../../components/common/PageTransition';
 import { login, clearAuthFeedback } from '../../store/slices/authSlice';
+
+const DEMO_ACCOUNTS = [
+  { role: 'Admin',     emoji: '🛡️', email: 'admin@smartfoodai.com', password: 'Admin@123',  color: 'text-violet-600 dark:text-violet-400', bg: 'bg-violet-50 dark:bg-violet-900/20 border-violet-200 dark:border-violet-700/40' },
+  { role: 'Donor',     emoji: '🍱', email: 'donor@demo.com',        password: 'Demo@1234', color: 'text-primary',                          bg: 'bg-primary/5 border-primary/20 dark:border-primary/30' },
+  { role: 'NGO',       emoji: '🏢', email: 'ngo@demo.com',          password: 'Demo@1234', color: 'text-accent-600 dark:text-accent-300',  bg: 'bg-accent/5 border-accent/20 dark:border-yellow-700/30' },
+  { role: 'Volunteer', emoji: '🚴', email: 'volunteer@demo.com',    password: 'Demo@1234', color: 'text-success',                          bg: 'bg-success/5 border-success/20 dark:border-success/30' },
+];
 
 const Login = () => {
   const dispatch = useDispatch();
@@ -48,6 +56,11 @@ const Login = () => {
     dispatch(login({ email: form.email.trim().toLowerCase(), password: form.password }));
   };
 
+  const fillDemo = (account) => {
+    setForm({ email: account.email, password: account.password });
+    setFieldErrors({});
+  };
+
   return (
     <PageTransition>
       <AuthLayout
@@ -60,11 +73,51 @@ const Login = () => {
           </>
         }
       >
+        {/* Demo credential quick-fill */}
+        <div className="mb-5">
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-widest text-secondary-400 dark:text-slate-500">
+            Try a demo account
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {DEMO_ACCOUNTS.map((acc) => (
+              <motion.button
+                key={acc.role}
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                onClick={() => fillDemo(acc)}
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all hover:shadow-sm ${acc.bg} ${acc.color}`}
+              >
+                <span className="text-base leading-none">{acc.emoji}</span>
+                <div>
+                  <p className="font-bold">{acc.role}</p>
+                  <p className="text-[10px] font-normal opacity-70 truncate">{acc.email}</p>
+                </div>
+              </motion.button>
+            ))}
+          </div>
+          <p className="mt-2 text-[10px] text-secondary-400 dark:text-slate-600 text-center">
+            Click a card to auto-fill credentials, then press Sign in
+          </p>
+        </div>
+
+        <div className="relative mb-5">
+          <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-secondary-200 dark:border-white/10" /></div>
+          <div className="relative flex justify-center"><span className="bg-white dark:bg-secondary-900 px-3 text-xs text-secondary-400 dark:text-slate-500">or sign in with email</span></div>
+        </div>
+
         <form onSubmit={handleSubmit} noValidate className="space-y-5">
           {actionError && <Alert variant="error">{actionError}</Alert>}
 
           <FormField label="Email address" id="email" error={fieldErrors.email} required>
-            <input id="email" type="email" autoComplete="email" className="input-field" placeholder="you@example.com" value={form.email} onChange={update('email')} />
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              className="input-field"
+              placeholder="you@example.com"
+              value={form.email}
+              onChange={update('email')}
+            />
           </FormField>
 
           <FormField label="Password" id="password" error={fieldErrors.password} required>

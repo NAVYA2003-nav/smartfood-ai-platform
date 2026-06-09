@@ -68,7 +68,21 @@
 
   /* ── Inputs ──────────────────────────────────────────────────── */
   .input-field {
-    @apply w-full rounded-xl border border-secondary-200 dark:border-white/10 bg-white/80 dark:bg-white/5 px-4 py-3 text-sm text-secondary-800 dark:text-white placeholder:text-secondary-400 dark:placeholder:text-slate-500 outline-none transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/20;
+    @apply w-full rounded-xl border border-secondary-200 dark:border-white/10 bg-white dark:bg-[#1E293B] px-4 py-3 text-sm text-secondary-800 dark:text-white placeholder:text-secondary-400 dark:placeholder:text-slate-500 outline-none transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/20;
+  }
+
+  /* Force native selects/inputs to respect dark mode in all browsers */
+  html.dark select.input-field,
+  html.dark input.input-field,
+  html.dark textarea.input-field {
+    color-scheme: dark;
+    background-color: #1E293B;
+    color: #f1f5f9;
+  }
+
+  html.dark select.input-field option {
+    background-color: #1E293B;
+    color: #f1f5f9;
   }
 
   /* ── Typography ──────────────────────────────────────────────── */

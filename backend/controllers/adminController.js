@@ -836,6 +836,7 @@ const getAnalytics = asyncHandler(async (req, res) => {
     last30DaysAgg,
     topVolunteers,
     ratingBuckets,
+    donationStatusRaw,
   ] = await Promise.all([
     Donation.aggregate([
       { $match: { createdAt: { $gte: rangeStart } } },
@@ -897,6 +898,7 @@ const getAnalytics = asyncHandler(async (req, res) => {
         },
       },
     ]),
+    Donation.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
   ]);
 
   const donationByMonth = new Map(donationTrendsRaw.map((m) => [monthKey(m._id.year, m._id.month), m]));
@@ -942,11 +944,17 @@ const getAnalytics = asyncHandler(async (req, res) => {
   const cancelledCount = deliveryStatusCounts.find((d) => d._id === 'cancelled')?.count || 0;
   const deliverySuccessRate = totalDeliveries > 0 ? Math.round((deliveredCount / totalDeliveries) * 100) : 0;
 
+  const donationsByStatus = donationStatusRaw.reduce((acc, d) => {
+    acc[d._id] = d.count;
+    return acc;
+  }, {});
+
   res.json({
     success: true,
     message: 'Analytics fetched successfully',
     data: {
       donationTrends,
+      donationsByStatus,
       demandForecasting: {
         totalDailyCapacityMeals: totalDailyCapacity,
         ngoCount: ngoCapacityAgg[0]?.ngoCount || 0,

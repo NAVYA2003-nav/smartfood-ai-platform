@@ -151,44 +151,81 @@ async function geminiAnswer(message, userCtx, liveCtx, history = []) {
 
 /* ── Rule-based fallback (only when Gemini unavailable) ─────────── */
 async function ruleBasedFallback(message, user) {
-  const msg = message.toLowerCase();
+  const msg = message.toLowerCase().trim();
 
-  if (/nearest ngo|find ngo|ngo near/.test(msg)) {
+  // Greetings — always answer so the chatbot is never silent
+  if (/^(hi|hello|hey|namaste|good\s*(morning|evening|afternoon)|howdy|yo|sup)\b/.test(msg)) {
+    const greeting = user ? `Hi **${user.name.split(' ')[0]}**` : 'Hello there';
+    return `${greeting}! 👋 I'm the SmartFood AI assistant. I can help you with:\n\n• **Donate food** or **find donations**\n• Check your **donation status**\n• Find the nearest **NGO**\n• Learn about **delivery tracking**\n• Platform **statistics and impact**\n\nWhat would you like to know?`;
+  }
+
+  // Platform stats
+  if (/stats|impact|how many|total|numbers|meals served|platform/.test(msg)) {
+    const [totalDonations, deliveries] = await Promise.all([
+      Donation.countDocuments(),
+      Delivery.countDocuments({ status: 'delivered' }),
+    ]);
+    const ngos = await User.countDocuments({ role: 'ngo', isActive: true, approvalStatus: 'approved' });
+    return `📊 **Platform Impact:**\n• **${totalDonations}** total food donations\n• **${deliveries}** successful deliveries\n• **${deliveries * 12}** meals served to beneficiaries\n• **${ngos}** active NGO partners\n\nAll zero-commission. Every rupee of food goes directly to those in need.`;
+  }
+
+  // NGO finder
+  if (/nearest ngo|find ngo|ngo near|list ngo|ngos/.test(msg)) {
     const ngos = await User.find({ role: 'ngo', isActive: true, approvalStatus: 'approved' })
-      .select('name ngoProfile.organizationName').limit(5).lean();
-    if (!ngos.length) return 'No active NGOs found at the moment.';
-    const list = ngos.map((n) => `• **${n.ngoProfile?.organizationName || n.name}**`).join('\n');
-    return `Active NGOs on the platform:\n${list}\n\nOpen the **NGO Map** for location-aware matching.`;
+      .select('name ngoProfile.organizationName ngoProfile.capacity').limit(6).lean();
+    if (!ngos.length) return 'No active NGOs found at the moment. Check back soon!';
+    const list = ngos.map((n) => `• **${n.ngoProfile?.organizationName || n.name}** — capacity: ${n.ngoProfile?.capacity || 'N/A'} meals/day`).join('\n');
+    return `Active NGOs on the platform:\n${list}\n\nOpen the **NGO Map** on your dashboard for geo-matched recommendations.`;
   }
 
-  if (/donation status|my donation|track donation/.test(msg) && user) {
-    const donations = await Donation.find({ donor: user._id }).sort({ createdAt: -1 }).limit(3)
-      .select('foodName status').lean();
-    if (!donations.length) return "No donations yet. Go to **Donate Food** to get started!";
-    return `Your recent donations:\n${donations.map((d) => `• ${d.foodName} — **${d.status.replace(/_/g, ' ')}**`).join('\n')}`;
+  // Donation status
+  if (/donation status|my donation|track donation|donated/.test(msg) && user) {
+    const donations = await Donation.find({ donor: user._id }).sort({ createdAt: -1 }).limit(5)
+      .select('foodName status estimatedMeals createdAt').lean();
+    if (!donations.length) return "You haven't made any donations yet. Go to **Donate Food** to get started!";
+    const list = donations.map((d) => `• **${d.foodName}** — ${d.status.replace(/_/g, ' ')} (${d.estimatedMeals} meals)`).join('\n');
+    return `Your recent donations:\n${list}\n\nVisit your **Dashboard** to see full details and track deliveries.`;
   }
 
-  if (/how to donate|start donating/.test(msg)) {
-    return 'To donate food:\n1. Log in as a **Donor**\n2. Click **Donate Food**\n3. Fill in food details + pickup location\n4. Submit — our AI instantly matches you to the nearest NGO!';
+  // Delivery / ETA
+  if (/delivery|eta|pickup|transit|volunteer|track/.test(msg)) {
+    const count = await User.countDocuments({ role: 'volunteer', isActive: true, 'volunteerProfile.isAvailable': true });
+    const active = await Delivery.countDocuments({ status: { $in: ['assigned', 'picked_up', 'on_the_way'] } });
+    return `🚴 **Delivery Status:**\n• **${count}** volunteers currently available\n• **${active}** active deliveries in progress\n\nAverage delivery time is **45–90 minutes** from pickup. Volunteers share live GPS during transit.`;
   }
 
-  if (/payment|donate money|sponsor/.test(msg)) {
-    return 'To sponsor meals, click **Donate Money** on the homepage. ₹10 = 1 meal. You\'ll receive a PDF receipt and impact certificate.';
+  // How to donate food
+  if (/how to donate|start donating|register donor|become donor/.test(msg)) {
+    return '**How to donate food:**\n1. Log in as a **Donor** (or create an account)\n2. Click **Donate Food** on your dashboard\n3. Fill in food details, quantity, expiry, and pickup location\n4. Submit — our AI instantly matches you to the nearest NGO!\n5. A volunteer is assigned automatically for pickup\n\nThe whole process takes less than **2 minutes**. 🍱';
   }
 
-  if (/certificate|recognition/.test(msg)) {
-    return 'Download your **Impact Certificate** from your **Profile** page. Certificates are auto-generated with your donation history and a QR verification seal.';
+  // Payment / sponsorship
+  if (/payment|donate money|sponsor|rupee|₹|money/.test(msg)) {
+    return '💝 **Sponsor Meals:**\n• Click **Donate Money** from the landing page\n• ₹10 = 1 meal for a beneficiary\n• ₹100 feeds 10 people\n• ₹1,000 sponsors an NGO meal for 100 beneficiaries\n\nYou\'ll receive an auto-generated **PDF receipt** and an **Impact Certificate** after each donation.';
   }
 
-  if (/contact|support|help/.test(msg)) {
-    return 'For support, email **support@smartfoodai.com** or use the in-app **Report Issue** button. We respond within 24 hours.';
+  // Certificate
+  if (/certificate|recognition|badge|award/.test(msg)) {
+    return '🏆 **Impact Certificates:**\nDownload your **Impact Certificate** from your **Profile** page. Each certificate includes:\n• Total food donated\n• Meals saved count\n• A unique QR verification code\n• Your impact score\n\nCertificates are generated as professional PDFs and can be shared on LinkedIn.';
   }
 
-  if (/food waste|mission|about/.test(msg)) {
-    return 'SmartFood AI was built to solve India\'s food waste crisis — **40% of food is wasted** while 200M go hungry. Our AI connects surplus food to those who need it in real time, at zero cost.';
+  // Hunger / food waste / mission
+  if (/food waste|mission|about|hunger|problem|why/.test(msg)) {
+    return '🌍 **Our Mission:**\nSmartFood AI was built to solve India\'s food waste crisis:\n• **40% of food** produced in India is wasted\n• **200 million people** go to bed hungry every night\n• Most surplus food comes from restaurants, hotels & events\n\nOur AI connects surplus food donors to the nearest NGOs in **real time**, at **zero commission**. Every plate shared saves a life.';
   }
 
-  return null;
+  // NGO / volunteer registration
+  if (/register ngo|join ngo|become volunteer|join volunteer|sign up/.test(msg)) {
+    return '**Joining SmartFood AI:**\n• **Donors:** Register instantly — no approval needed\n• **NGOs:** Register → verify email → wait for admin approval (usually 24 hours)\n• **Volunteers:** Register → verify email → get approved → start delivering!\n\nAll accounts are free. Go to **Register** to create your account.';
+  }
+
+  // Support / contact
+  if (/contact|support|help|issue|problem|bug/.test(msg)) {
+    return '🆘 **Need Help?**\n• Email: **support@smartfoodai.com**\n• Response time: within **24 hours**\n• Use the **Report Issue** button in your dashboard for urgent issues\n\nFor account-related help (email verification, approval), contact admin directly.';
+  }
+
+  // Catch-all that still gives a useful answer
+  return `I'm here to help with SmartFood AI! 🍱\n\nYou can ask me about:\n• **Donation status** or how to donate food\n• **Finding NGOs** near you\n• **Delivery tracking** and ETAs\n• **Platform stats** and impact\n• **Payment** and meal sponsorship\n• **Registration** and getting started\n\nWhat would you like to know?`;
 }
 
 // POST /api/chat
