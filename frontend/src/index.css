@@ -7,12 +7,35 @@
     scroll-behavior: smooth;
   }
 
+  /* Make all native form controls respect dark mode */
+  html.dark {
+    color-scheme: dark;
+  }
+
   body {
     @apply bg-surface-light text-secondary-800 dark:bg-surface-dark dark:text-slate-100 font-sans antialiased transition-colors duration-300;
   }
 
   #root {
     @apply min-h-screen;
+  }
+
+  /* Native select — custom arrow, suppress system dropdown arrow */
+  select.input-field {
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
+    padding-right: 2.5rem;
+  }
+
+  /* Date/time inputs in dark mode */
+  input[type="datetime-local"].input-field,
+  input[type="date"].input-field,
+  input[type="time"].input-field {
+    color-scheme: inherit;
   }
 }
 

@@ -5,6 +5,7 @@ import { HandHeart } from 'lucide-react';
 import FormField from '../../components/common/FormField';
 import Alert from '../../components/common/Alert';
 import Spinner from '../../components/common/Spinner';
+import Select from '../../components/common/Select';
 import LocationPicker from '../../components/dashboard/LocationPicker';
 import ImageUploader from '../../components/dashboard/ImageUploader';
 import { createDonation, clearDonationFeedback } from '../../store/slices/donationSlice';
@@ -132,9 +133,12 @@ const DonateFood = () => {
           <FormField label="Quantity" id="quantityValue" error={fieldErrors.quantityValue} required>
             <div className="flex gap-2">
               <input id="quantityValue" type="number" min="0.1" step="0.1" className="input-field" placeholder="e.g. 25" value={form.quantityValue} onChange={update('quantityValue')} />
-              <select className="input-field max-w-[9.5rem]" value={form.quantityUnit} onChange={update('quantityUnit')} aria-label="Quantity unit">
-                {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
-              </select>
+              <Select
+                value={form.quantityUnit}
+                onChange={update('quantityUnit')}
+                options={UNITS.map((u) => ({ value: u, label: u }))}
+                className="w-36 flex-shrink-0"
+              />
             </div>
           </FormField>
 
@@ -145,17 +149,21 @@ const DonateFood = () => {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Category" id="category" error={fieldErrors.category} required>
-            <select id="category" className="input-field" value={form.category} onChange={update('category')}>
-              <option value="">Select a category</option>
-              {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </select>
+            <Select
+              value={form.category}
+              onChange={update('category')}
+              options={CATEGORIES}
+              placeholder="Select a category"
+            />
           </FormField>
 
           <FormField label="Food type" id="foodType" error={fieldErrors.foodType} required>
-            <select id="foodType" className="input-field" value={form.foodType} onChange={update('foodType')}>
-              <option value="">Select a food type</option>
-              {FOOD_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
+            <Select
+              value={form.foodType}
+              onChange={update('foodType')}
+              options={FOOD_TYPES}
+              placeholder="Select a food type"
+            />
           </FormField>
         </div>
 

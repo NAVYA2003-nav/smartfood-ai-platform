@@ -7,6 +7,7 @@ import FormField from '../../components/common/FormField';
 import Alert from '../../components/common/Alert';
 import Spinner from '../../components/common/Spinner';
 import PageTransition from '../../components/common/PageTransition';
+import Select from '../../components/common/Select';
 import { register, clearAuthFeedback } from '../../store/slices/authSlice';
 
 const ROLES = [
@@ -208,12 +209,12 @@ const Register = () => {
             {form.role === 'donor' && (
               <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
                 <FormField label="Donor type" id="donorType" error={fieldErrors.donorType} required>
-                  <select id="donorType" className="input-field" value={form.donorType} onChange={update('donorType')}>
-                    <option value="">Select a type…</option>
-                    {DONOR_TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>{t.label}</option>
-                    ))}
-                  </select>
+                  <Select
+                    value={form.donorType}
+                    onChange={update('donorType')}
+                    options={DONOR_TYPES}
+                    placeholder="Select a type…"
+                  />
                 </FormField>
               </motion.div>
             )}
