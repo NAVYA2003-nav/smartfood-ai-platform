@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
-import { Provider, useSelector } from 'react-redux';
+import { Provider, useSelector, useDispatch } from 'react-redux';
 import * as Notifications from 'expo-notifications';
 import store from './src/store/store';
 import AppNavigator from './src/navigation/AppNavigator';
 import client from './src/api/client';
+import { setPushToken } from './src/store/authSlice';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -44,6 +45,7 @@ async function registerForPushNotifications() {
 }
 
 function PushSetup() {
+  const dispatch = useDispatch();
   const user = useSelector((s) => s.auth.user);
   const notifListener = useRef();
   const responseListener = useRef();
@@ -54,6 +56,7 @@ function PushSetup() {
 
     registerForPushNotifications().then((token) => {
       if (!token) return;
+      dispatch(setPushToken(token));
       client.post('/push/register', { token, platform: 'expo' }).catch(() => {});
     });
 

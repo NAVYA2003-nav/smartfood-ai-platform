@@ -36,6 +36,12 @@ function loadRazorpayScript() {
   });
 }
 
+const STATS_FALLBACK = [
+  { label: 'Meals Funded', value: '2.4M+', emoji: '🍱' },
+  { label: 'Donors', value: '8,500+', emoji: '❤️' },
+  { label: 'NGOs Supported', value: '320+', emoji: '🏢' },
+];
+
 export default function DonateMoney() {
   const toast = useToast();
   const navigate = useNavigate();
@@ -47,6 +53,7 @@ export default function DonateMoney() {
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [downloadingId, setDownloadingId] = useState(null);
+  const [platformStats, setPlatformStats] = useState(STATS_FALLBACK);
 
   const downloadReceipt = async (paymentId) => {
     setDownloadingId(paymentId);
@@ -67,6 +74,18 @@ export default function DonateMoney() {
 
   const amount = custom ? parseInt(custom, 10) : selected;
   const meals = Math.floor(amount / 10);
+
+  useEffect(() => {
+    api.get('/stats').then(({ data }) => {
+      const d = data.data || data;
+      const fmt = (n) => n >= 1000000 ? `${(n / 1000000).toFixed(1)}M+` : n >= 1000 ? `${(n / 1000).toFixed(0)}K+` : `${n}+`;
+      setPlatformStats([
+        { label: 'Meals Funded', value: fmt(d.mealsSaved || 0), emoji: '🍱' },
+        { label: 'Donors', value: `${(d.totalDonors || 0).toLocaleString()}+`, emoji: '❤️' },
+        { label: 'NGOs Supported', value: `${d.totalNGOs || 0}+`, emoji: '🏢' },
+      ]);
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -211,11 +230,7 @@ export default function DonateMoney() {
           <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }} className="flex flex-col gap-6">
             <div className="glass-card p-6">
               <h3 className="mb-4 font-bold text-secondary-900 dark:text-white text-sm">Platform Impact</h3>
-              {[
-                { label: 'Meals Funded', value: '2.4M+', emoji: '🍱' },
-                { label: 'Donors', value: '8,500+', emoji: '❤️' },
-                { label: 'NGOs Supported', value: '320+', emoji: '🏢' },
-              ].map((s) => (
+              {platformStats.map((s) => (
                 <div key={s.label} className="flex items-center gap-3 py-2.5 border-b border-secondary-100 dark:border-white/5 last:border-0">
                   <span className="text-xl">{s.emoji}</span>
                   <div>

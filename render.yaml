@@ -29,13 +29,13 @@ services:
         generateValue: true
       - key: JWT_REFRESH_EXPIRES_IN
         value: 7d
-      - key: SMTP_HOST
+      - key: EMAIL_HOST
         sync: false
-      - key: SMTP_PORT
+      - key: EMAIL_PORT
         value: 587
-      - key: SMTP_USER
+      - key: EMAIL_USER
         sync: false
-      - key: SMTP_PASS
+      - key: EMAIL_PASS
         sync: false
       - key: EMAIL_FROM
         value: "SmartFood AI <no-reply@smartfoodai.app>"
@@ -66,4 +66,12 @@ services:
         fromService:
           name: smartfood-ai-backend
           type: web
-          property: host
+          property: hostWithScheme
+        # Render's `hostWithScheme` returns https://your-service.onrender.com
+        # VITE_API_URL must include the /api suffix — set this manually in the
+        # Render dashboard as: https://smartfood-ai-backend.onrender.com/api
+      - key: VITE_SOCKET_URL
+        fromService:
+          name: smartfood-ai-backend
+          type: web
+          property: hostWithScheme

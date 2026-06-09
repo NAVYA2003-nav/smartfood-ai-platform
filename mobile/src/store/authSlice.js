@@ -32,7 +32,11 @@ export const forgotPassword = createAsyncThunk('auth/forgotPassword', async (ema
   }
 });
 
-export const logout = createAsyncThunk('auth/logout', async () => {
+export const logout = createAsyncThunk('auth/logout', async (_, { getState }) => {
+  const pushToken = getState().auth.pushToken;
+  if (pushToken) {
+    await client.delete('/push/unregister', { data: { token: pushToken } }).catch(() => {});
+  }
   try { await client.post('/auth/logout'); } catch {}
   await clearToken();
   return true;
@@ -55,6 +59,7 @@ const authSlice = createSlice({
     bootstrapped: false,
     status: 'idle',
     error: null,
+    pushToken: null,
     registerStatus: 'idle',
     registerError: null,
     registerMessage: null,
@@ -64,6 +69,7 @@ const authSlice = createSlice({
   },
   reducers: {
     clearError: (state) => { state.error = null; },
+    setPushToken: (state, { payload }) => { state.pushToken = payload; },
     clearRegister: (state) => { state.registerStatus = 'idle'; state.registerError = null; state.registerMessage = null; },
     clearForgot: (state) => { state.forgotStatus = 'idle'; state.forgotError = null; state.forgotMessage = null; },
   },
@@ -81,7 +87,7 @@ const authSlice = createSlice({
       .addCase(forgotPassword.fulfilled, (state, { payload }) => { state.forgotStatus = 'succeeded'; state.forgotMessage = payload.message; })
       .addCase(forgotPassword.rejected,  (state, { payload }) => { state.forgotStatus = 'failed'; state.forgotError = payload; })
 
-      .addCase(logout.fulfilled, (state) => { state.user = null; state.status = 'idle'; state.bootstrapped = true; })
+      .addCase(logout.fulfilled, (state) => { state.user = null; state.status = 'idle'; state.bootstrapped = true; state.pushToken = null; })
 
       .addCase(loadMe.pending,   (state) => { state.status = 'loading'; })
       .addCase(loadMe.fulfilled, (state, { payload }) => { state.user = payload; state.status = 'succeeded'; state.bootstrapped = true; })
@@ -89,5 +95,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearError, clearRegister, clearForgot } = authSlice.actions;
+export const { clearError, setPushToken, clearRegister, clearForgot } = authSlice.actions;
 export default authSlice.reducer;
