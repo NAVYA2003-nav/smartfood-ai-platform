@@ -16,22 +16,46 @@ export const setStoredAccessToken = (token) => {
   else localStorage.removeItem(ACCESS_TOKEN_KEY);
 };
 
+// Tracks every in-flight request's AbortController so logout can cancel them
+// instantly instead of letting stale dashboard/polling requests keep running
+// (and racing the 401-refresh interceptor below) after the session is gone.
+const pendingControllers = new Set();
+
+export const cancelPendingRequests = () => {
+  pendingControllers.forEach((controller) => controller.abort());
+  pendingControllers.clear();
+};
+
 // Attach the bearer token (if present) to every outgoing request
 api.interceptors.request.use((config) => {
   const token = getStoredAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  if (!config.signal) {
+    const controller = new AbortController();
+    config.signal = controller.signal;
+    config._controller = controller;
+    pendingControllers.add(controller);
+  }
   return config;
 });
+
+const untrack = (config) => {
+  if (config?._controller) pendingControllers.delete(config._controller);
+};
 
 let refreshPromise = null;
 
 // On a 401, try exactly one silent refresh-and-retry per request before giving up.
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    untrack(response.config);
+    return response;
+  },
   async (error) => {
     const { response, config } = error;
+    untrack(config);
 
     if (!response || response.status !== 401 || config._retried || config.url?.includes('/auth/refresh')) {
       return Promise.reject(error);
@@ -48,6 +72,10 @@ api.interceptors.response.use(
       const { data } = await refreshPromise;
       setStoredAccessToken(data.accessToken);
       config.headers.Authorization = `Bearer ${data.accessToken}`;
+      // Let the request interceptor issue a fresh AbortController for the
+      // retry so it's tracked for cancellation like any other request.
+      delete config._controller;
+      config.signal = undefined;
       return api(config);
     } catch {
       setStoredAccessToken(null);

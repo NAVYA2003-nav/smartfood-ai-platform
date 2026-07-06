@@ -25,9 +25,12 @@ export const fetchTrackedVolunteer = thunk('admin/fetchTrackedVolunteer', (id) =
 export const fetchDonationsMonitor = thunk('admin/fetchDonationsMonitor', (params) => adminService.listDonationsMonitor(params), 'Could not load donations');
 export const fetchDeliveriesMonitor = thunk('admin/fetchDeliveriesMonitor', (params) => adminService.listDeliveriesMonitor(params), 'Could not load deliveries');
 export const fetchLiveMap = thunk('admin/fetchLiveMap', () => adminService.getLiveMap(), 'Could not load live map data');
+export const fetchPresence = thunk('admin/fetchPresence', () => adminService.getPresence(), 'Could not load presence data');
 export const fetchAnalytics = thunk('admin/fetchAnalytics', () => adminService.getAnalytics(), 'Could not load analytics');
 export const fetchAuditLogs = thunk('admin/fetchAuditLogs', (params) => adminService.listAuditLogs(params), 'Could not load audit logs');
 export const fetchSystemHealth = thunk('admin/fetchSystemHealth', () => adminService.getSystemHealth(), 'Could not load system health');
+export const fetchErrorLogs = thunk('admin/fetchErrorLogs', (params) => adminService.listErrorLogs(params), 'Could not load error logs');
+export const fetchErrorLogsSummary = thunk('admin/fetchErrorLogsSummary', () => adminService.getErrorLogsSummary(), 'Could not load error log summary');
 
 // --- User management actions ---
 export const updateUser = createAsyncThunk('admin/updateUser', async ({ id, payload }, { rejectWithValue }) => {
@@ -56,6 +59,13 @@ export const changeUserRole = createAsyncThunk('admin/changeUserRole', async ({ 
     return await adminService.changeUserRole(id, role);
   } catch (err) {
     return rejectWithValue(extractErrorMessage(err, 'Could not change user role'));
+  }
+});
+export const updateUserStatus = createAsyncThunk('admin/updateUserStatus', async ({ id, status, reason }, { rejectWithValue }) => {
+  try {
+    return await adminService.updateUserStatus(id, status, reason);
+  } catch (err) {
+    return rejectWithValue(extractErrorMessage(err, 'Could not update account status'));
   }
 });
 export const deleteUser = createAsyncThunk('admin/deleteUser', async (id, { rejectWithValue }) => {
@@ -97,6 +107,22 @@ export const verifyNgo = createAsyncThunk('admin/verifyNgo', async (id, { reject
   }
 });
 
+// --- Donation & Delivery status management ---
+export const updateDonationStatus = createAsyncThunk('admin/updateDonationStatus', async ({ id, status, note }, { rejectWithValue }) => {
+  try {
+    return await adminService.updateDonationStatus(id, status, note);
+  } catch (err) {
+    return rejectWithValue(extractErrorMessage(err, 'Could not update donation status'));
+  }
+});
+export const updateDeliveryStatus = createAsyncThunk('admin/updateDeliveryStatus', async ({ id, status, note }, { rejectWithValue }) => {
+  try {
+    return await adminService.updateDeliveryStatus(id, status, note);
+  } catch (err) {
+    return rejectWithValue(extractErrorMessage(err, 'Could not update delivery status'));
+  }
+});
+
 const initialState = {
   overview: null,
   overviewStatus: 'idle',
@@ -123,6 +149,9 @@ const initialState = {
   liveMap: null,
   liveMapStatus: 'idle',
 
+  presence: { donor: 0, ngo: 0, volunteer: 0, admin: 0, total: 0 },
+  presenceStatus: 'idle',
+
   analytics: null,
   analyticsStatus: 'idle',
 
@@ -131,6 +160,12 @@ const initialState = {
 
   systemHealth: null,
   systemHealthStatus: 'idle',
+
+  errorLogs: listState(),
+  errorLogsStatus: 'idle',
+
+  errorLogsSummary: null,
+  errorLogsSummaryStatus: 'idle',
 
   actionStatus: 'idle',
   actionMessage: null,
@@ -157,9 +192,12 @@ const reads = [
   ['donations', fetchDonationsMonitor, (s, d) => { s.donations = { items: d?.data?.items || [], pagination: d?.data?.pagination || PAGINATION_DEFAULT }; }],
   ['deliveries', fetchDeliveriesMonitor, (s, d) => { s.deliveries = { items: d?.data?.items || [], pagination: d?.data?.pagination || PAGINATION_DEFAULT }; }],
   ['liveMap', fetchLiveMap, (s, d) => { s.liveMap = d?.data || null; }],
+  ['presence', fetchPresence, (s, d) => { s.presence = d?.data || s.presence; }],
   ['analytics', fetchAnalytics, (s, d) => { s.analytics = d?.data || null; }],
   ['auditLogs', fetchAuditLogs, (s, d) => { s.auditLogs = { items: d?.data?.items || [], pagination: d?.data?.pagination || PAGINATION_DEFAULT }; }],
   ['systemHealth', fetchSystemHealth, (s, d) => { s.systemHealth = d?.data || null; }],
+  ['errorLogs', fetchErrorLogs, (s, d) => { s.errorLogs = { items: d?.data?.items || [], pagination: d?.data?.pagination || PAGINATION_DEFAULT }; }],
+  ['errorLogsSummary', fetchErrorLogsSummary, (s, d) => { s.errorLogsSummary = d?.data || null; }],
 ];
 
 const actions = [
@@ -167,6 +205,7 @@ const actions = [
   [suspendUser, 'suspendUser'],
   [activateUser, 'activateUser'],
   [changeUserRole, 'changeUserRole'],
+  [updateUserStatus, 'updateUserStatus'],
   [deleteUser, 'deleteUser'],
   [approveNgo, 'approveNgo'],
   [rejectNgo, 'rejectNgo'],
@@ -186,6 +225,45 @@ const adminSlice = createSlice({
     clearTrackedVolunteer: (state) => {
       state.trackedVolunteer = null;
       state.trackedVolunteerStatus = 'idle';
+    },
+    setPresence: (state, action) => {
+      state.presence = action.payload || state.presence;
+    },
+    prependAuditLog: (state, action) => {
+      const entry = action.payload;
+      if (!entry?._id) return;
+      if (state.auditLogs.items.some((item) => item._id === entry._id)) return;
+      state.auditLogs.items = [entry, ...state.auditLogs.items].slice(0, state.auditLogs.pagination.limit || 20);
+      state.auditLogs.pagination = { ...state.auditLogs.pagination, total: (state.auditLogs.pagination.total || 0) + 1 };
+    },
+    applyUserStatusUpdate: (state, action) => {
+      const { id, isActive, isSuspended, isBlocked, approvalStatus, ngoProfile, volunteerProfile } = action.payload || {};
+      if (!id) return;
+      const patch = (item) => {
+        if (item._id !== id) return item;
+        return {
+          ...item,
+          isActive,
+          isSuspended,
+          isBlocked,
+          approvalStatus,
+          ngoProfile: { ...item.ngoProfile, ...ngoProfile },
+          volunteerProfile: { ...item.volunteerProfile, ...volunteerProfile },
+        };
+      };
+      state.users.items = state.users.items.map(patch);
+      state.ngos.items = state.ngos.items.map(patch);
+      state.volunteers.items = state.volunteers.items.map(patch);
+    },
+    applyDonationStatus: (state, action) => {
+      const { id, status } = action.payload || {};
+      if (!id) return;
+      state.donations.items = state.donations.items.map((item) => (item.id === id ? { ...item, status } : item));
+    },
+    applyDeliveryStatus: (state, action) => {
+      const { id, status } = action.payload || {};
+      if (!id) return;
+      state.deliveries.items = state.deliveries.items.map((item) => (item.id === id ? { ...item, status } : item));
     },
     applyLiveDeliveryLocation: (state, action) => {
       const { deliveryId, latitude, longitude, timestamp } = action.payload || {};
@@ -246,8 +324,49 @@ const adminSlice = createSlice({
           state.actionError = action.payload || `Could not complete ${label}`;
         });
     });
+
+    builder
+      .addCase(updateDonationStatus.pending, (state) => {
+        state.actionStatus = 'loading';
+        state.actionMessage = null;
+        state.actionError = null;
+      })
+      .addCase(updateDonationStatus.fulfilled, (state, action) => {
+        state.actionStatus = 'succeeded';
+        state.actionMessage = action.payload?.message || 'Donation status updated successfully';
+        const { id, status } = action.payload?.data || {};
+        if (id) state.donations.items = state.donations.items.map((item) => (item.id === id ? { ...item, status } : item));
+      })
+      .addCase(updateDonationStatus.rejected, (state, action) => {
+        state.actionStatus = 'failed';
+        state.actionError = action.payload || 'Could not update donation status';
+      })
+      .addCase(updateDeliveryStatus.pending, (state) => {
+        state.actionStatus = 'loading';
+        state.actionMessage = null;
+        state.actionError = null;
+      })
+      .addCase(updateDeliveryStatus.fulfilled, (state, action) => {
+        state.actionStatus = 'succeeded';
+        state.actionMessage = action.payload?.message || 'Delivery status updated successfully';
+        const { id, status } = action.payload?.data || {};
+        if (id) state.deliveries.items = state.deliveries.items.map((item) => (item.id === id ? { ...item, status } : item));
+      })
+      .addCase(updateDeliveryStatus.rejected, (state, action) => {
+        state.actionStatus = 'failed';
+        state.actionError = action.payload || 'Could not update delivery status';
+      });
   },
 });
 
-export const { clearAdminFeedback, clearTrackedVolunteer, applyLiveDeliveryLocation } = adminSlice.actions;
+export const {
+  clearAdminFeedback,
+  clearTrackedVolunteer,
+  applyLiveDeliveryLocation,
+  applyUserStatusUpdate,
+  applyDonationStatus,
+  applyDeliveryStatus,
+  setPresence,
+  prependAuditLog,
+} = adminSlice.actions;
 export default adminSlice.reducer;

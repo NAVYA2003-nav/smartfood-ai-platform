@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { Soup, ChevronLeft, ChevronRight, Filter, MapPin } from 'lucide-react';
 import Alert from '../../components/common/Alert';
 import FoodCard from '../../components/ngo/FoodCard';
@@ -8,30 +9,31 @@ import RouteMapModal from '../../components/ngo/RouteMapModal';
 import ContactDonorModal from '../../components/ngo/ContactDonorModal';
 import { fetchAvailableFood, acceptDonation, clearNgoFeedback } from '../../store/slices/ngoSlice';
 
-const CATEGORIES = [
-  { value: '', label: 'All categories' },
-  { value: 'cooked_meals', label: 'Cooked Meals' },
-  { value: 'bakery', label: 'Bakery' },
-  { value: 'produce', label: 'Produce' },
-  { value: 'packaged', label: 'Packaged' },
-  { value: 'dairy', label: 'Dairy' },
-  { value: 'beverages', label: 'Beverages' },
-  { value: 'other', label: 'Other' },
-];
-
-const FOOD_TYPES = [
-  { value: '', label: 'All food types' },
-  { value: 'veg', label: 'Vegetarian' },
-  { value: 'non_veg', label: 'Non-Vegetarian' },
-  { value: 'vegan', label: 'Vegan' },
-  { value: 'mixed', label: 'Mixed' },
-];
 
 const MAX_DISTANCES = [10, 25, 50, 100, 200];
 
 const AvailableFood = () => {
   const dispatch = useDispatch();
+  const { t } = useTranslation();
   const { user } = useSelector((state) => state.auth);
+
+  const CATEGORIES = [
+    { value: '', label: t('common.filter') },
+    { value: 'cooked_meals', label: t('donation.categories.cooked_meals') },
+    { value: 'bakery', label: t('donation.categories.bakery') },
+    { value: 'produce', label: t('donation.categories.produce') },
+    { value: 'packaged', label: t('donation.categories.packaged') },
+    { value: 'dairy', label: t('donation.categories.dairy') },
+    { value: 'beverages', label: t('donation.categories.beverages') },
+    { value: 'other', label: t('donation.categories.other') },
+  ];
+  const FOOD_TYPES = [
+    { value: '', label: t('common.filter') },
+    { value: 'veg', label: t('donation.foodTypes.veg') },
+    { value: 'non_veg', label: t('donation.foodTypes.non_veg') },
+    { value: 'vegan', label: t('donation.foodTypes.vegan') },
+    { value: 'mixed', label: t('donation.foodTypes.mixed') },
+  ];
   const { availableFood, availableFoodStatus, actionStatus, actionMessage, actionError } = useSelector((state) => state.ngo);
 
   const [filters, setFilters] = useState({ category: '', foodType: '', maxDistance: 50 });
@@ -80,9 +82,9 @@ const AvailableFood = () => {
       <div className="mx-auto max-w-xl">
         <div className="glass-card grid place-items-center gap-3 px-6 py-14 text-center">
           <MapPin size={36} className="text-secondary-300 dark:text-slate-600" aria-hidden="true" />
-          <h1 className="text-xl font-bold text-secondary-900 dark:text-white">Set your NGO's location first</h1>
+          <h1 className="text-xl font-bold text-secondary-900 dark:text-white">{t('ngoVolunteersPage.setLocationFirst')}</h1>
           <p className="max-w-sm text-sm text-secondary-500 dark:text-slate-400">
-            Available Food uses real, location-based matching (MongoDB geo-queries) — add your NGO's address in your profile to see donations near you.
+            {t('ngoAvailableFoodPage.noLocationHint')}
           </p>
         </div>
       </div>
@@ -93,13 +95,13 @@ const AvailableFood = () => {
     <div className="space-y-6">
       <div>
         <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-          <Soup size={14} aria-hidden="true" /> Available Food
+          <Soup size={14} aria-hidden="true" /> {t('ngo.availableFood')}
         </p>
         <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">
-          Real-time, geo-matched donations near you
+          {t('ngoAvailableFoodPage.heading')}
         </h1>
         <p className="mt-2 text-sm text-secondary-500 dark:text-slate-400">
-          Every distance and AI score below is computed live against your NGO's real location — no placeholders.
+          {t('ngoAvailableFoodPage.subheading')}
         </p>
       </div>
 
@@ -108,7 +110,7 @@ const AvailableFood = () => {
 
       <div className="glass-card flex flex-wrap items-center gap-3 p-4">
         <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary-500 dark:text-slate-400">
-          <Filter size={15} aria-hidden="true" /> Filters
+          <Filter size={15} aria-hidden="true" /> {t('common.filter')}
         </span>
         <select className="input-field !w-auto" value={filters.category} onChange={updateFilter('category')}>
           {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
@@ -117,7 +119,7 @@ const AvailableFood = () => {
           {FOOD_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
         <select className="input-field !w-auto" value={filters.maxDistance} onChange={updateFilter('maxDistance')}>
-          {MAX_DISTANCES.map((d) => <option key={d} value={d}>Within {d} km</option>)}
+          {MAX_DISTANCES.map((d) => <option key={d} value={d}>{t('ngoVolunteersPage.withinKm', { km: d })}</option>)}
         </select>
       </div>
 
@@ -129,7 +131,7 @@ const AvailableFood = () => {
         <div className="glass-card grid place-items-center gap-3 px-6 py-14 text-center">
           <Soup size={32} className="text-secondary-300 dark:text-slate-600" aria-hidden="true" />
           <p className="text-sm text-secondary-500 dark:text-slate-400">
-            No pending donations match these filters within range right now.
+            {t('ngoAvailableFoodPage.noResults')}
           </p>
         </div>
       ) : (
@@ -156,10 +158,10 @@ const AvailableFood = () => {
             disabled={pagination.page <= 1}
             className="btn-secondary !px-4 !py-2 text-sm disabled:opacity-40"
           >
-            <ChevronLeft size={16} aria-hidden="true" /> Previous
+            <ChevronLeft size={16} aria-hidden="true" /> {t('common.previous')}
           </button>
           <p className="text-sm text-secondary-500 dark:text-slate-400">
-            Page {pagination.page} of {pagination.totalPages} · {pagination.total} donations
+            {t('ngoAvailableFoodPage.pageOfTotal', { page: pagination.page, totalPages: pagination.totalPages, total: pagination.total })}
           </p>
           <button
             type="button"
@@ -167,7 +169,7 @@ const AvailableFood = () => {
             disabled={pagination.page >= pagination.totalPages}
             className="btn-secondary !px-4 !py-2 text-sm disabled:opacity-40"
           >
-            Next <ChevronRight size={16} aria-hidden="true" />
+            {t('common.next')} <ChevronRight size={16} aria-hidden="true" />
           </button>
         </div>
       )}

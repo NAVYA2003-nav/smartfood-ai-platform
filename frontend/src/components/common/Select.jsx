@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useId } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 
 const ChevronDown = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -13,7 +14,9 @@ const CheckIcon = () => (
   </svg>
 );
 
-export default function Select({ value, onChange, options, placeholder = 'Select…', className = '', disabled = false }) {
+export default function Select({ value, onChange, options, placeholder, className = '', disabled = false }) {
+  const { t } = useTranslation();
+  const resolvedPlaceholder = placeholder ?? t('common.selectPlaceholder');
   const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState(-1);
   const containerRef = useRef(null);
@@ -73,7 +76,7 @@ export default function Select({ value, onChange, options, placeholder = 'Select
         className={`input-field flex w-full items-center justify-between gap-2 text-left ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
       >
         <span className={selected ? 'text-secondary-800 dark:text-white' : 'text-secondary-400 dark:text-slate-500'}>
-          {selected ? selected.label : placeholder}
+          {selected ? selected.label : resolvedPlaceholder}
         </span>
         <span className={`flex-shrink-0 text-secondary-400 dark:text-slate-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}>
           <ChevronDown />

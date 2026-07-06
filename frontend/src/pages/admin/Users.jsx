@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { AnimatePresence } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
   Search,
   Users as UsersIcon,
@@ -15,8 +16,9 @@ import {
 import Modal from '../../components/common/Modal';
 import Alert from '../../components/common/Alert';
 import FormField from '../../components/common/FormField';
-import AdminStatusBadge from '../../components/admin/AdminStatusBadge';
-import { ROLE_LABELS, deriveUserStatus } from '../../components/admin/userStatus';
+import AdminStatusSelect from '../../components/admin/AdminStatusSelect';
+import { deriveUserStatus } from '../../components/admin/userStatus';
+import useSocket from '../../hooks/useSocket';
 import {
   fetchUsers,
   suspendUser,
@@ -24,24 +26,25 @@ import {
   changeUserRole,
   deleteUser,
   updateUser,
+  applyUserStatusUpdate,
   clearAdminFeedback,
 } from '../../store/slices/adminSlice';
 
-const ROLE_FILTERS = [
-  { value: '', label: 'All roles' },
-  { value: 'donor', label: 'Donors' },
-  { value: 'ngo', label: 'NGOs' },
-  { value: 'volunteer', label: 'Volunteers' },
+const ROLE_FILTER_KEYS = [
+  { value: '', key: 'allRoles' },
+  { value: 'donor', key: 'donors' },
+  { value: 'ngo', key: 'ngos' },
+  { value: 'volunteer', key: 'volunteers' },
 ];
 
-const STATUS_FILTERS = [
-  { value: '', label: 'All statuses' },
-  { value: 'active', label: 'Active' },
-  { value: 'suspended', label: 'Suspended' },
-  { value: 'inactive', label: 'Inactive' },
-  { value: 'pending', label: 'Pending approval' },
-  { value: 'approved', label: 'Approved' },
-  { value: 'rejected', label: 'Rejected' },
+const STATUS_FILTER_KEYS = [
+  { value: '', key: 'allStatuses' },
+  { value: 'active', key: 'active' },
+  { value: 'suspended', key: 'suspended' },
+  { value: 'inactive', key: 'inactive' },
+  { value: 'pending', key: 'pendingApproval' },
+  { value: 'approved', key: 'approved' },
+  { value: 'rejected', key: 'rejected' },
 ];
 
 const ROLE_CHANGE_OPTIONS = ['donor', 'ngo', 'volunteer'];
@@ -49,8 +52,19 @@ const ROLE_CHANGE_OPTIONS = ['donor', 'ngo', 'volunteer'];
 const formatDate = (date) => (date ? new Date(date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
 
 const Users = () => {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
+  const socket = useSocket();
   const { users, usersStatus, actionStatus, actionMessage, actionError } = useSelector((state) => state.admin);
+
+  // Cross-admin live sync: another admin session changing a status patches
+  // this table immediately, without waiting on the next fetch.
+  useEffect(() => {
+    if (!socket) return undefined;
+    const handleUpdate = (payload) => dispatch(applyUserStatusUpdate(payload));
+    socket.on('admin:user_status_updated', handleUpdate);
+    return () => socket.off('admin:user_status_updated', handleUpdate);
+  }, [socket, dispatch]);
 
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('');
@@ -124,12 +138,11 @@ const Users = () => {
     <div className="space-y-6">
       <div>
         <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-          <UsersIcon size={14} aria-hidden="true" /> User Management
+          <UsersIcon size={14} aria-hidden="true" /> {t('admin.usersPage.eyebrow')}
         </p>
-        <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">Donors, NGOs &amp; volunteers</h1>
+        <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">{t('admin.usersPage.heading')}</h1>
         <p className="mt-2 text-sm text-secondary-500 dark:text-slate-400">
-          Search, edit, suspend, reactivate, change roles, or remove accounts. Admin accounts are hidden here and
-          cannot be modified through this screen.
+          {t('admin.usersPage.subheading')}
         </p>
       </div>
 
@@ -144,20 +157,20 @@ const Users = () => {
           <input
             type="text"
             className="input-field !pl-10"
-            placeholder="Search by name or email…"
+            placeholder={t('admin.usersPage.searchPlaceholder')}
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           />
         </div>
         <select className="input-field !w-auto" value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }}>
-          {ROLE_FILTERS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+          {ROLE_FILTER_KEYS.map((r) => <option key={r.value} value={r.value}>{t(`admin.usersPage.${r.key}`)}</option>)}
         </select>
         <select className="input-field !w-auto" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-          {STATUS_FILTERS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+          {STATUS_FILTER_KEYS.map((s) => <option key={s.value} value={s.value}>{t(`admin.usersPage.${s.key}`)}</option>)}
         </select>
         {(search || role || status) && (
           <button type="button" onClick={handleResetFilters} className="text-sm font-semibold text-primary hover:underline">
-            Clear filters
+            {t('admin.usersPage.clearFilters')}
           </button>
         )}
       </div>
@@ -170,18 +183,18 @@ const Users = () => {
         ) : users.items.length === 0 ? (
           <div className="grid place-items-center gap-3 px-6 py-14 text-center">
             <UsersIcon size={32} className="text-secondary-300 dark:text-slate-600" aria-hidden="true" />
-            <p className="text-sm text-secondary-500 dark:text-slate-400">No accounts match these filters.</p>
+            <p className="text-sm text-secondary-500 dark:text-slate-400">{t('admin.usersPage.noAccounts')}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="border-b border-secondary-200/70 text-xs font-semibold uppercase tracking-wider text-secondary-400 dark:border-white/10 dark:text-slate-500">
                 <tr>
-                  <th className="px-5 py-3.5">Name</th>
-                  <th className="px-5 py-3.5">Role</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5">Joined</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-5 py-3.5">{t('admin.usersPage.colName')}</th>
+                  <th className="px-5 py-3.5">{t('admin.usersPage.colRole')}</th>
+                  <th className="px-5 py-3.5">{t('admin.usersPage.colStatus')}</th>
+                  <th className="px-5 py-3.5">{t('admin.usersPage.colJoined')}</th>
+                  <th className="px-5 py-3.5 text-right">{t('admin.usersPage.colActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-secondary-200/70 dark:divide-white/10">
@@ -191,27 +204,27 @@ const Users = () => {
                       <p className="font-semibold text-secondary-900 dark:text-white">{u.name}</p>
                       <p className="text-xs text-secondary-400 dark:text-slate-500">{u.email}</p>
                     </td>
-                    <td className="px-5 py-3.5 text-secondary-600 dark:text-slate-300">{ROLE_LABELS[u.role] || u.role}</td>
-                    <td className="px-5 py-3.5"><AdminStatusBadge user={u} /></td>
+                    <td className="px-5 py-3.5 text-secondary-600 dark:text-slate-300">{t(`roles.${u.role}`, u.role)}</td>
+                    <td className="px-5 py-3.5"><AdminStatusSelect user={u} /></td>
                     <td className="px-5 py-3.5 text-secondary-500 dark:text-slate-400">{formatDate(u.createdAt)}</td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button type="button" title="Edit profile" onClick={() => openModal('edit', u)} className="rounded-lg p-2 text-secondary-500 hover:bg-primary/10 hover:text-primary dark:text-slate-400">
+                        <button type="button" title={t('admin.usersPage.editProfile')} onClick={() => openModal('edit', u)} className="rounded-lg p-2 text-secondary-500 hover:bg-primary/10 hover:text-primary dark:text-slate-400">
                           <Pencil size={16} aria-hidden="true" />
                         </button>
                         {deriveUserStatus(u) === 'suspended' ? (
-                          <button type="button" title="Reactivate account" onClick={() => openModal('activate', u)} className="rounded-lg p-2 text-secondary-500 hover:bg-success/10 hover:text-success dark:text-slate-400">
+                          <button type="button" title={t('admin.usersPage.reactivateAccount')} onClick={() => openModal('activate', u)} className="rounded-lg p-2 text-secondary-500 hover:bg-success/10 hover:text-success dark:text-slate-400">
                             <CheckCircle2 size={16} aria-hidden="true" />
                           </button>
                         ) : (
-                          <button type="button" title="Suspend account" onClick={() => openModal('suspend', u)} className="rounded-lg p-2 text-secondary-500 hover:bg-warning/10 hover:text-warning dark:text-slate-400">
+                          <button type="button" title={t('admin.usersPage.suspendAccount')} onClick={() => openModal('suspend', u)} className="rounded-lg p-2 text-secondary-500 hover:bg-warning/10 hover:text-warning dark:text-slate-400">
                             <Ban size={16} aria-hidden="true" />
                           </button>
                         )}
-                        <button type="button" title="Change role" onClick={() => openModal('role', u)} className="rounded-lg p-2 text-secondary-500 hover:bg-accent/10 hover:text-accent-600 dark:text-slate-400">
+                        <button type="button" title={t('admin.usersPage.changeRole')} onClick={() => openModal('role', u)} className="rounded-lg p-2 text-secondary-500 hover:bg-accent/10 hover:text-accent-600 dark:text-slate-400">
                           <Shuffle size={16} aria-hidden="true" />
                         </button>
-                        <button type="button" title="Delete account" onClick={() => openModal('delete', u)} className="rounded-lg p-2 text-secondary-500 hover:bg-danger/10 hover:text-danger dark:text-slate-400">
+                        <button type="button" title={t('admin.usersPage.deleteAccount')} onClick={() => openModal('delete', u)} className="rounded-lg p-2 text-secondary-500 hover:bg-danger/10 hover:text-danger dark:text-slate-400">
                           <Trash2 size={16} aria-hidden="true" />
                         </button>
                       </div>
@@ -224,9 +237,9 @@ const Users = () => {
         )}
 
         {pagination && pagination.totalPages > 1 && (
-          <div className="flex items-center justify-between gap-4 border-t border-secondary-200/70 px-5 py-3.5 dark:border-white/10">
+          <div className="flex flex-wrap items-center justify-center gap-4 border-t border-secondary-200/70 px-5 py-3.5 dark:border-white/10">
             <p className="text-xs text-secondary-400 dark:text-slate-500">
-              Page {pagination.page} of {pagination.totalPages} · {pagination.total} accounts
+              {t('admin.usersPage.pageOf', { page: pagination.page, totalPages: pagination.totalPages, total: pagination.total })}
             </p>
             <div className="flex items-center gap-2">
               <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="grid h-8 w-8 place-items-center rounded-lg border border-secondary-200 text-secondary-500 disabled:opacity-40 dark:border-white/10 dark:text-slate-400">
@@ -241,81 +254,80 @@ const Users = () => {
       </div>
 
       {/* Edit profile */}
-      <Modal open={modal?.type === 'edit'} onClose={closeModal} title={`Edit ${modal?.user?.name || ''}`}>
+      <Modal open={modal?.type === 'edit'} onClose={closeModal} title={t('admin.usersPage.editTitle', { name: modal?.user?.name || '' })}>
         <div className="space-y-4">
-          <FormField label="Full name" id="edit-name">
+          <FormField label={t('admin.usersPage.fullName')} id="edit-name">
             <input id="edit-name" type="text" className="input-field" value={editForm.name} onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))} />
           </FormField>
-          <FormField label="Phone" id="edit-phone" hint="Optional">
+          <FormField label={t('admin.usersPage.phone')} id="edit-phone" hint={t('common.optional')}>
             <input id="edit-phone" type="text" className="input-field" value={editForm.phone} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))} />
           </FormField>
           {actionStatus === 'failed' && actionError && <Alert variant="error">{actionError}</Alert>}
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={closeModal} className="btn-secondary">Cancel</button>
-            <button type="button" disabled={isBusy} onClick={handleConfirm} className="btn-primary">{isBusy ? 'Saving…' : 'Save changes'}</button>
+            <button type="button" onClick={closeModal} className="btn-secondary">{t('common.cancel')}</button>
+            <button type="button" disabled={isBusy} onClick={handleConfirm} className="btn-primary">{isBusy ? t('admin.usersPage.saving') : t('admin.usersPage.saveChanges')}</button>
           </div>
         </div>
       </Modal>
 
       {/* Suspend */}
-      <Modal open={modal?.type === 'suspend'} onClose={closeModal} title={`Suspend ${modal?.user?.name || ''}`}>
+      <Modal open={modal?.type === 'suspend'} onClose={closeModal} title={t('admin.usersPage.suspendTitle', { name: modal?.user?.name || '' })}>
         <div className="space-y-4">
           <p className="text-sm text-secondary-600 dark:text-slate-300">
-            This account will lose access immediately and the user will be notified. You can reactivate it at any time.
+            {t('admin.usersPage.suspendWarning')}
           </p>
-          <FormField label="Reason" id="suspend-reason" hint="Shown to the user in their notification">
-            <textarea id="suspend-reason" rows={3} className="input-field" placeholder="e.g. Repeated policy violations" value={suspendReason} onChange={(e) => setSuspendReason(e.target.value)} />
+          <FormField label={t('admin.usersPage.reasonLabel')} id="suspend-reason" hint={t('admin.usersPage.reasonHint')}>
+            <textarea id="suspend-reason" rows={3} className="input-field" placeholder={t('admin.usersPage.reasonPlaceholder')} value={suspendReason} onChange={(e) => setSuspendReason(e.target.value)} />
           </FormField>
           {actionStatus === 'failed' && actionError && <Alert variant="error">{actionError}</Alert>}
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={closeModal} className="btn-secondary">Cancel</button>
-            <button type="button" disabled={isBusy} onClick={handleConfirm} className="btn-primary !bg-warning hover:!bg-amber-600">{isBusy ? 'Suspending…' : 'Suspend account'}</button>
+            <button type="button" onClick={closeModal} className="btn-secondary">{t('common.cancel')}</button>
+            <button type="button" disabled={isBusy} onClick={handleConfirm} className="btn-primary !bg-warning hover:!bg-amber-600">{isBusy ? t('admin.usersPage.suspending') : t('admin.usersPage.suspendConfirm')}</button>
           </div>
         </div>
       </Modal>
 
       {/* Activate */}
-      <Modal open={modal?.type === 'activate'} onClose={closeModal} title={`Reactivate ${modal?.user?.name || ''}`}>
+      <Modal open={modal?.type === 'activate'} onClose={closeModal} title={t('admin.usersPage.reactivateTitle', { name: modal?.user?.name || '' })}>
         <div className="space-y-4">
           <p className="text-sm text-secondary-600 dark:text-slate-300">
-            This will lift the suspension and restore full access for this account.
+            {t('admin.usersPage.reactivateBody')}
           </p>
           {actionStatus === 'failed' && actionError && <Alert variant="error">{actionError}</Alert>}
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={closeModal} className="btn-secondary">Cancel</button>
-            <button type="button" disabled={isBusy} onClick={handleConfirm} className="btn-primary">{isBusy ? 'Reactivating…' : 'Reactivate account'}</button>
+            <button type="button" onClick={closeModal} className="btn-secondary">{t('common.cancel')}</button>
+            <button type="button" disabled={isBusy} onClick={handleConfirm} className="btn-primary">{isBusy ? t('admin.usersPage.reactivating') : t('admin.usersPage.reactivateConfirm')}</button>
           </div>
         </div>
       </Modal>
 
       {/* Change role */}
-      <Modal open={modal?.type === 'role'} onClose={closeModal} title={`Change role for ${modal?.user?.name || ''}`}>
+      <Modal open={modal?.type === 'role'} onClose={closeModal} title={t('admin.usersPage.roleTitle', { name: modal?.user?.name || '' })}>
         <div className="space-y-4">
           <p className="text-sm text-secondary-600 dark:text-slate-300">
-            Currently a <strong>{ROLE_LABELS[modal?.user?.role] || modal?.user?.role}</strong>. Switching roles changes
-            which dashboard and permissions this account gets — NGOs and volunteers will need re-approval.
+            {t('admin.usersPage.roleBody', { role: t(`roles.${modal?.user?.role}`, modal?.user?.role) })}
           </p>
-          <FormField label="New role" id="new-role">
+          <FormField label={t('admin.usersPage.newRole')} id="new-role">
             <select id="new-role" className="input-field" value={newRole} onChange={(e) => setNewRole(e.target.value)}>
-              {ROLE_CHANGE_OPTIONS.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+              {ROLE_CHANGE_OPTIONS.map((r) => <option key={r} value={r}>{t(`roles.${r}`)}</option>)}
             </select>
           </FormField>
           {actionStatus === 'failed' && actionError && <Alert variant="error">{actionError}</Alert>}
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={closeModal} className="btn-secondary">Cancel</button>
-            <button type="button" disabled={isBusy || newRole === modal?.user?.role} onClick={handleConfirm} className="btn-primary">{isBusy ? 'Updating…' : 'Change role'}</button>
+            <button type="button" onClick={closeModal} className="btn-secondary">{t('common.cancel')}</button>
+            <button type="button" disabled={isBusy || newRole === modal?.user?.role} onClick={handleConfirm} className="btn-primary">{isBusy ? t('admin.usersPage.updating') : t('admin.usersPage.roleConfirm')}</button>
           </div>
         </div>
       </Modal>
 
       {/* Delete */}
-      <Modal open={modal?.type === 'delete'} onClose={closeModal} title={`Delete ${modal?.user?.name || ''}`}>
+      <Modal open={modal?.type === 'delete'} onClose={closeModal} title={t('admin.usersPage.deleteTitle', { name: modal?.user?.name || '' })}>
         <div className="space-y-4">
-          <Alert variant="warning">This permanently removes the account and cannot be undone.</Alert>
+          <Alert variant="warning">{t('admin.usersPage.deleteWarning')}</Alert>
           {actionStatus === 'failed' && actionError && <Alert variant="error">{actionError}</Alert>}
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={closeModal} className="btn-secondary">Cancel</button>
-            <button type="button" disabled={isBusy} onClick={handleConfirm} className="btn-primary !bg-danger hover:!bg-red-600">{isBusy ? 'Deleting…' : 'Delete permanently'}</button>
+            <button type="button" onClick={closeModal} className="btn-secondary">{t('common.cancel')}</button>
+            <button type="button" disabled={isBusy} onClick={handleConfirm} className="btn-danger">{isBusy ? t('admin.usersPage.deleting') : t('admin.usersPage.deleteConfirm')}</button>
           </div>
         </div>
       </Modal>

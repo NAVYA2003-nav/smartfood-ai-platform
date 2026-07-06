@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { useSelector } from 'react-redux';
 import { Routes, Route, Link, useLocation } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import useAuthBootstrap from './hooks/useAuthBootstrap';
 import Spinner from './components/common/Spinner';
 import PageTransition from './components/common/PageTransition';
@@ -31,6 +32,8 @@ const DonationDetail = lazy(() => import('./pages/donor/DonationDetail'));
 const DonorAnalytics = lazy(() => import('./pages/donor/Analytics'));
 const DonorNotifications = lazy(() => import('./pages/donor/Notifications'));
 const DonorProfile   = lazy(() => import('./pages/donor/Profile'));
+const DonorNgos       = lazy(() => import('./pages/donor/Ngos'));
+const DonorRecurringDonations = lazy(() => import('./pages/donor/RecurringDonations'));
 
 /* ── NGO pages ────────────────────────────────────────────────── */
 const NgoDashboard     = lazy(() => import('./pages/ngo/Dashboard'));
@@ -60,9 +63,11 @@ const AdminVolunteers  = lazy(() => import('./pages/admin/Volunteers'));
 const AdminDonations   = lazy(() => import('./pages/admin/Donations'));
 const AdminDeliveries  = lazy(() => import('./pages/admin/Deliveries'));
 const AdminLiveMap     = lazy(() => import('./pages/admin/LiveMap'));
+const AdminCommandCenter = lazy(() => import('./pages/admin/CommandCenter'));
 const AdminAnalytics   = lazy(() => import('./pages/admin/Analytics'));
 const AdminReports     = lazy(() => import('./pages/admin/Reports'));
 const AdminAuditLogs   = lazy(() => import('./pages/admin/AuditLogs'));
+const AdminErrorLogs   = lazy(() => import('./pages/admin/ErrorLogs'));
 const AdminSystemHealth = lazy(() => import('./pages/admin/SystemHealth'));
 const AdminAiCenter    = lazy(() => import('./pages/admin/AiCenter'));
 
@@ -73,9 +78,23 @@ const CertificateDownload = lazy(() => import('./pages/certificates/CertificateD
 /* ── Module-11 pages ──────────────────────────────────────────── */
 const AdminImportCenter = lazy(() => import('./pages/admin/ImportCenter'));
 
+/* ── Module-14 pages ──────────────────────────────────────────── */
+const Impact = lazy(() => import('./pages/Impact'));
+const DownloadApp = lazy(() => import('./pages/DownloadApp'));
+
+/* ── Phase 2 pages ────────────────────────────────────────────── */
+const Leaderboard      = lazy(() => import('./pages/Leaderboard'));
+const DonorRewards     = lazy(() => import('./pages/donor/DonorRewards'));
+const VolunteerRewards = lazy(() => import('./pages/volunteer/VolunteerRewards'));
+const Search           = lazy(() => import('./pages/Search'));
+const QrScanPage       = lazy(() => import('./pages/volunteer/QrScanPage'));
+
 /* ── Always-visible widgets ───────────────────────────────────── */
 import ChatBot from './components/common/ChatBot';
 import LocationTracker from './components/common/LocationTracker';
+import UpdateToast from './components/common/UpdateToast';
+import InstallPrompt from './components/common/InstallPrompt';
+import RewardToast from './components/common/RewardToast';
 
 /* ─────────────────────────────────────────────────────────────── */
 const PageLoader = () => (
@@ -84,21 +103,24 @@ const PageLoader = () => (
   </div>
 );
 
-const NotFound = () => (
+const NotFound = () => {
+  const { t } = useTranslation();
+  return (
   <PageTransition className="grid min-h-screen place-items-center bg-surface-light px-6 text-center dark:bg-surface-dark">
     <div>
       <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-3xl bg-primary/10">
         <span className="text-5xl">🍽️</span>
       </div>
       <p className="text-sm font-bold uppercase tracking-widest text-primary">404</p>
-      <h1 className="mt-2 text-3xl font-extrabold text-secondary-900 dark:text-white">Page not found</h1>
+      <h1 className="mt-2 text-3xl font-extrabold text-secondary-900 dark:text-white">{t('errors.notFoundHeading')}</h1>
       <p className="mt-3 text-secondary-500 dark:text-slate-400">
-        The page you're looking for doesn't exist or has moved.
+        {t('errors.notFoundHint')}
       </p>
-      <Link to="/" className="btn-primary mt-8 inline-flex">Back to home</Link>
+      <Link to="/" className="btn-primary mt-8 inline-flex">{t('common.backToHome')}</Link>
     </div>
   </PageTransition>
-);
+  );
+};
 
 const SplashScreen = () => (
   <div className="grid min-h-screen place-items-center bg-surface-light dark:bg-surface-dark">
@@ -133,6 +155,10 @@ function App() {
             <Route path="/verify-email" element={<VerifyEmail />} />
             <Route path="/verify-email/:token" element={<VerifyEmail />} />
             <Route path="/donate-money" element={<DonateMoney />} />
+            <Route path="/impact" element={<Impact />} />
+            <Route path="/download-app" element={<DownloadApp />} />
+            <Route path="/leaderboard" element={<Leaderboard />} />
+            <Route path="/search" element={<Search />} />
 
             {/* ── Donor ─────────────────────────────────────────── */}
             <Route element={<ProtectedRoute allowedRoles={['donor']} />}>
@@ -142,10 +168,13 @@ function App() {
                 <Route path="donate" element={<DonateFood />} />
                 <Route path="donations" element={<MyDonations />} />
                 <Route path="donations/:id" element={<DonationDetail />} />
+                <Route path="ngos" element={<DonorNgos />} />
+                <Route path="schedule" element={<DonorRecurringDonations />} />
                 <Route path="analytics" element={<DonorAnalytics />} />
                 <Route path="notifications" element={<DonorNotifications />} />
                 <Route path="profile" element={<DonorProfile />} />
                 <Route path="certificates" element={<CertificateDownload />} />
+                <Route path="rewards" element={<DonorRewards />} />
               </Route>
             </Route>
 
@@ -163,6 +192,7 @@ function App() {
                 <Route path="notifications" element={<NgoNotifications />} />
                 <Route path="profile" element={<NgoProfile />} />
                 <Route path="certificates" element={<CertificateDownload />} />
+                <Route path="scan" element={<QrScanPage scanType="delivery" />} />
               </Route>
             </Route>
 
@@ -178,6 +208,8 @@ function App() {
                 <Route path="notifications" element={<VolunteerNotifications />} />
                 <Route path="profile" element={<VolunteerProfile />} />
                 <Route path="certificates" element={<CertificateDownload />} />
+                <Route path="rewards" element={<VolunteerRewards />} />
+                <Route path="scan" element={<QrScanPage />} />
               </Route>
             </Route>
 
@@ -192,9 +224,11 @@ function App() {
                 <Route path="donations" element={<AdminDonations />} />
                 <Route path="deliveries" element={<AdminDeliveries />} />
                 <Route path="live-map" element={<AdminLiveMap />} />
+                <Route path="command-center" element={<AdminCommandCenter />} />
                 <Route path="analytics" element={<AdminAnalytics />} />
                 <Route path="reports" element={<AdminReports />} />
                 <Route path="audit-logs" element={<AdminAuditLogs />} />
+                <Route path="error-logs" element={<AdminErrorLogs />} />
                 <Route path="system-health" element={<AdminSystemHealth />} />
                 <Route path="ai-center" element={<AdminAiCenter />} />
                 <Route path="import" element={<AdminImportCenter />} />
@@ -211,6 +245,13 @@ function App() {
 
       {/* Floating chatbot — visible to authenticated users */}
       {user && <ChatBot />}
+
+      {/* PWA — update + install prompts (visible to everyone) */}
+      <UpdateToast />
+      <InstallPrompt />
+
+      {/* Phase 2 — reward toast (authenticated users) */}
+      {user && <RewardToast />}
     </>
   );
 }

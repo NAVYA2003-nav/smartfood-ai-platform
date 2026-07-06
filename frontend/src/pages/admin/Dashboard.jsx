@@ -1,19 +1,22 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users, Building2, HandHeart, Soup, Truck, Utensils, Recycle, Percent,
   ShieldCheck, Activity, TrendingUp, RefreshCw, ArrowUpRight, ArrowDownRight,
-  Map, BarChart2, UserCheck, FileDown, Zap, Circle,
+  Map, BarChart2, UserCheck, FileDown, Zap, Circle, Trophy, Star, Download,
 } from 'lucide-react';
 import {
-  AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip,
+  AreaChart, Area, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell,
 } from 'recharts';
+import api from '../../services/api';
+import { exportReport } from '../../services/adminService';
 import { SkeletonStatGrid } from '../../components/common/SkeletonLoader';
 import AIInsightsWidget from '../../components/admin/AIInsightsWidget';
-import { fetchOverview, fetchAnalytics } from '../../store/slices/adminSlice';
+import { fetchOverview, fetchAnalytics, fetchAuditLogs } from '../../store/slices/adminSlice';
 import useSocket from '../../hooks/useSocket';
 
 const BRAND = '#E23744';
@@ -22,7 +25,7 @@ const ACCENT = '#FFD166';
 const SUCCESS = '#06D6A0';
 const VIOLET = '#8B5CF6';
 
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_KEYS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 // ── Animated counter ────────────────────────────────────────────────────────
 function AnimatedNumber({ value, suffix = '' }) {
@@ -95,15 +98,22 @@ function ChartTip({ active, payload, label }) {
 }
 
 // ── Activity event row ────────────────────────────────────────────────────────
-const EVENT_CFG = {
-  donation_new:      { icon: Soup,     cls: 'text-primary bg-primary/10',    label: 'New donation posted' },
-  delivery_assigned: { icon: Truck,    cls: 'text-success bg-success/10',    label: 'Delivery assigned' },
-  delivery_done:     { icon: UserCheck,cls: 'text-violet-500 bg-violet-500/10', label: 'Delivery completed' },
-  user_joined:       { icon: Users,    cls: 'text-accent-600 bg-accent/10',  label: 'New user joined' },
-  gps_ping:          { icon: Map,      cls: 'text-sky-500 bg-sky-500/10',    label: 'Volunteer GPS ping' },
+const EVENT_ICONS = {
+  donation_new: { icon: Soup, cls: 'text-primary bg-primary/10' },
+  delivery_assigned: { icon: Truck, cls: 'text-success bg-success/10' },
+  delivery_done: { icon: UserCheck, cls: 'text-violet-500 bg-violet-500/10' },
+  user_joined: { icon: Users, cls: 'text-accent-600 bg-accent/10' },
+  gps_ping: { icon: Map, cls: 'text-sky-500 bg-sky-500/10' },
 };
 
-function ActivityRow({ event, index }) {
+function ActivityRow({ event, index, t }) {
+  const EVENT_CFG = {
+    donation_new: { ...EVENT_ICONS.donation_new, label: t('admin.overviewPage.events.donationNew') },
+    delivery_assigned: { ...EVENT_ICONS.delivery_assigned, label: t('admin.overviewPage.events.deliveryAssigned') },
+    delivery_done: { ...EVENT_ICONS.delivery_done, label: t('admin.overviewPage.events.deliveryDone') },
+    user_joined: { ...EVENT_ICONS.user_joined, label: t('admin.overviewPage.events.userJoined') },
+    gps_ping: { ...EVENT_ICONS.gps_ping, label: t('admin.overviewPage.events.gpsPing') },
+  };
   const cfg = EVENT_CFG[event.type] || { icon: Activity, cls: 'text-secondary-400 bg-secondary-100 dark:bg-white/5', label: event.type };
   const Icon = cfg.icon;
   return (
@@ -144,12 +154,34 @@ function OpsLink({ label, icon: Icon, href, color }) {
 // ── Pie breakdown ─────────────────────────────────────────────────────────────
 const PIE_COLORS = [SUCCESS, BRAND, ACCENT, ORANGE, VIOLET];
 
+// ── Star rating display ──────────────────────────────────────────────────────
+function StarRating({ value = 0 }) {
+  return (
+    <span className="inline-flex items-center gap-0.5">
+      {[1, 2, 3, 4, 5].map((s) => (
+        <Star
+          key={s}
+          size={10}
+          className={s <= Math.round(value) ? 'text-yellow-400' : 'text-secondary-300 dark:text-white/20'}
+          fill={s <= Math.round(value) ? 'currentColor' : 'none'}
+        />
+      ))}
+    </span>
+  );
+}
+
 // ── Main Dashboard ────────────────────────────────────────────────────────────
 const Dashboard = () => {
   const dispatch = useDispatch();
+  const { t } = useTranslation();
   const { user } = useSelector((state) => state.auth);
   const { overview, overviewStatus, analytics, analyticsStatus } = useSelector((state) => state.admin);
   const [activity, setActivity] = useState([]);
+  const [growthData, setGrowthData] = useState([]);
+  const [growthLoading, setGrowthLoading] = useState(false);
+  const [topVolunteers, setTopVolunteers] = useState([]);
+  const [topLoading, setTopLoading] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const socket = useSocket();
 
   const refresh = useCallback(() => {
@@ -157,7 +189,59 @@ const Dashboard = () => {
     dispatch(fetchAnalytics());
   }, [dispatch]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const handleExportCsv = async () => {
+    setExportingCsv(true);
+    try { await exportReport('donations', 'csv'); } catch { /* silent */ } finally { setExportingCsv(false); }
+  };
+
+  useEffect(() => {
+    // Platform growth timeline
+    setGrowthLoading(true);
+    api.get('/stats/timeline', { params: { period: 'monthly' } })
+      .then(({ data }) => {
+        const raw = data?.data || data?.timeline || [];
+        setGrowthData(raw.slice(-12).map((d) => ({
+          name: d.period || `${t(`common.months.${MONTH_KEYS[(d.month || 1) - 1]}`)} ${d.year || ''}`.trim(),
+          Donations: d.donations || 0,
+          Deliveries: d.deliveries || d.completed || 0,
+          Meals: d.meals || 0,
+        })));
+      })
+      .catch(() => setGrowthData([]))
+      .finally(() => setGrowthLoading(false));
+
+    // Top volunteers this month
+    setTopLoading(true);
+    api.get('/leaderboard', { params: { role: 'volunteer', period: 'monthly', limit: 5 } })
+      .then(({ data }) => setTopVolunteers(data?.data || data?.leaderboard || []))
+      .catch(() => setTopVolunteers([]))
+      .finally(() => setTopLoading(false));
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    dispatch(fetchAuditLogs({ limit: 20 })).then((res) => {
+      const logs = res?.payload?.data?.items || [];
+      let counter = 0;
+      const seedActivity = logs.map((log) => {
+        const typeMap = {
+          donation_created: 'donation_new',
+          delivery_completed: 'delivery_done',
+          volunteer_assigned: 'delivery_assigned',
+          user_created: 'user_joined',
+        };
+        return {
+          id: ++counter,
+          type: typeMap[log.action] || 'donation_new',
+          label: log.message || (log.action ? t(`admin.auditLogsPage.actions.${log.action}`, log.action.replace(/_/g, ' ')) : t('activity.events.default')),
+          detail: log.actorName ? t('admin.overviewPage.byName', { name: log.actorName }) : '',
+          timestamp: log.createdAt || new Date().toISOString(),
+        };
+      });
+      setActivity(seedActivity);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refresh, dispatch]);
 
   // Socket events → live activity feed
   useEffect(() => {
@@ -166,56 +250,62 @@ const Dashboard = () => {
     const add = (type, label, detail) =>
       setActivity((prev) => [{ id: ++idCounter, type, label, detail, timestamp: new Date().toISOString() }, ...prev].slice(0, 30));
 
-    socket.on('donation:new',           (d) => add('donation_new',      'New food donation posted',       d?.foodName || ''));
-    socket.on('delivery:assigned',      (d) => add('delivery_assigned', 'Delivery assigned to volunteer', `ID: ${d?.deliveryId?.slice(-6)?.toUpperCase() || '—'}`));
-    socket.on('delivery:completed',     (d) => add('delivery_done',     'Delivery completed successfully', d?.foodName || ''));
-    socket.on('volunteer:location_update', () => add('gps_ping',        'Volunteer GPS updated',          'Real-time position received'));
-    socket.on('user:joined',            (d) => add('user_joined',       `New ${d?.role || 'user'} joined`, d?.name || ''));
+    const onDonationNew = (d) => add('donation_new', t('admin.overviewPage.liveEvents.donationPosted'), d?.foodName || '');
+    const onDeliveryAssigned = (d) => add('delivery_assigned', t('admin.overviewPage.liveEvents.deliveryAssignedVol'), t('admin.commandCenterPage.events.deliveryIdDetail', { id: d?.deliveryId?.slice(-6)?.toUpperCase() || '—' }));
+    const onDeliveryCompleted = (d) => add('delivery_done', t('admin.overviewPage.liveEvents.deliveryCompletedSuccess'), d?.foodName || '');
+    const onVolunteerLocation = () => add('gps_ping', t('admin.overviewPage.liveEvents.volunteerGpsUpdated'), t('admin.overviewPage.liveEvents.gpsRealtime'));
+    const onUserJoined = (d) => add('user_joined', t('admin.overviewPage.liveEvents.newRoleJoined', { role: d?.role || t('admin.overviewPage.genericUser') }), d?.name || '');
+
+    socket.on('donation:new', onDonationNew);
+    socket.on('delivery:assigned', onDeliveryAssigned);
+    socket.on('delivery:completed', onDeliveryCompleted);
+    socket.on('volunteer:location_update', onVolunteerLocation);
+    socket.on('user:joined', onUserJoined);
 
     return () => {
-      socket.off('donation:new');
-      socket.off('delivery:assigned');
-      socket.off('delivery:completed');
-      socket.off('volunteer:location_update');
-      socket.off('user:joined');
+      socket.off('donation:new', onDonationNew);
+      socket.off('delivery:assigned', onDeliveryAssigned);
+      socket.off('delivery:completed', onDeliveryCompleted);
+      socket.off('volunteer:location_update', onVolunteerLocation);
+      socket.off('user:joined', onUserJoined);
     };
   }, [socket]);
 
   // ── Derived chart data ────────────────────────────────────────────────────
   const trendData = analytics?.donationTrends
-    ? analytics.donationTrends.slice(-6).map((t) => ({
-        name: `${MONTH_NAMES[t.month - 1]}`,
-        Donations: t.count || t.donations || 0,
-        Meals: Math.round((t.meals || 0)),
+    ? analytics.donationTrends.slice(-6).map((trend) => ({
+        name: t(`common.months.${MONTH_KEYS[trend.month - 1]}`),
+        Donations: trend.count || trend.donations || 0,
+        Meals: Math.round((trend.meals || 0)),
       }))
     : [];
 
   const statusBreakdown = analytics?.donationsByStatus
-    ? Object.entries(analytics.donationsByStatus).map(([name, value]) => ({ name: name.replace(/_/g, ' '), value }))
+    ? Object.entries(analytics.donationsByStatus).map(([name, value]) => ({ name: t(`donation.status.${name}`, name.replace(/_/g, ' ')), value }))
     : overview
     ? [
-        { name: 'Delivered', value: Math.round((overview.successRate / 100) * overview.activeDonations + 1) },
-        { name: 'Pending',   value: Math.round(overview.activeDonations * 0.4) },
-        { name: 'Cancelled', value: Math.round(overview.activeDonations * 0.1) },
+        { name: t('donation.status.delivered'), value: Math.round((overview.successRate / 100) * overview.activeDonations + 1) },
+        { name: t('donation.status.pending'),   value: Math.round(overview.activeDonations * 0.4) },
+        { name: t('donation.status.cancelled'), value: Math.round(overview.activeDonations * 0.1) },
       ]
     : [];
 
   const kpis = overview
     ? [
-        { label: 'Total Users',       value: overview.totalUsers,       icon: Users,     color: BRAND,    bgColor: `${BRAND}15`,   trend: 12,  delay: 0 },
-        { label: 'Active NGOs',       value: overview.activeNgos,       icon: Building2, color: ACCENT,   bgColor: `${ACCENT}20`,  trend: 5,   delay: 0.04 },
-        { label: 'Volunteers Online', value: overview.activeVolunteers, icon: HandHeart, color: SUCCESS,  bgColor: `${SUCCESS}15`, trend: 8,   delay: 0.08 },
-        { label: 'Active Donations',  value: overview.activeDonations,  icon: Soup,      color: ORANGE,   bgColor: `${ORANGE}15`,  trend: 23,  delay: 0.12 },
-        { label: 'Deliveries Today',  value: overview.deliveriesToday,  icon: Truck,     color: VIOLET,   bgColor: `${VIOLET}15`,  trend: 15,  delay: 0.16 },
-        { label: 'Meals Saved',       value: overview.mealsSaved,       icon: Utensils,  color: BRAND,    bgColor: `${BRAND}15`,   trend: 31,  delay: 0.20 },
-        { label: 'Food Saved (kg)',   value: overview.wasteReducedKg,   icon: Recycle,   color: SUCCESS,  bgColor: `${SUCCESS}15`, trend: 18,  delay: 0.24 },
-        { label: 'Success Rate',      value: overview.successRate, suffix: '%', icon: Percent, color: ACCENT, bgColor: `${ACCENT}20`, trend: 4, delay: 0.28 },
+        { label: t('admin.totalUsers'),       value: overview.totalUsers,       icon: Users,     color: BRAND,    bgColor: `${BRAND}15`,   trend: 12,  delay: 0 },
+        { label: t('admin.ngos'),             value: overview.activeNgos,       icon: Building2, color: ACCENT,   bgColor: `${ACCENT}20`,  trend: 5,   delay: 0.04 },
+        { label: t('admin.volunteers'),       value: overview.activeVolunteers, icon: HandHeart, color: SUCCESS,  bgColor: `${SUCCESS}15`, trend: 8,   delay: 0.08 },
+        { label: t('dashboard.activeDonations'), value: overview.activeDonations, icon: Soup,   color: ORANGE,   bgColor: `${ORANGE}15`,  trend: 23,  delay: 0.12 },
+        { label: t('dashboard.completedDeliveries'), value: overview.deliveriesToday, icon: Truck, color: VIOLET, bgColor: `${VIOLET}15`, trend: 15,  delay: 0.16 },
+        { label: t('dashboard.mealsServed'),  value: overview.mealsSaved,       icon: Utensils,  color: BRAND,    bgColor: `${BRAND}15`,   trend: 31,  delay: 0.20 },
+        { label: t('impact.foodSaved'),       value: overview.wasteReducedKg,   icon: Recycle,   color: SUCCESS,  bgColor: `${SUCCESS}15`, trend: 18,  delay: 0.24 },
+        { label: t('admin.platformHealth'),   value: overview.successRate, suffix: '%', icon: Percent, color: ACCENT, bgColor: `${ACCENT}20`, trend: 4, delay: 0.28 },
       ]
     : [];
 
   const isLoading = overviewStatus === 'loading' && !overview;
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const greeting = hour < 12 ? t('admin.overviewPage.greetingMorning') : hour < 18 ? t('admin.overviewPage.greetingAfternoon') : t('admin.overviewPage.greetingEvening');
 
   return (
     <div className="space-y-8">
@@ -231,26 +321,34 @@ const Dashboard = () => {
 
         <div className="relative z-10">
           <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-            <ShieldCheck size={13} /> Executive Operations Center
+            <ShieldCheck size={13} /> {t('admin.opsCenter')}
           </p>
           <h1 className="mt-2 text-2xl font-extrabold text-white sm:text-3xl">
-            {greeting}, {user?.name?.split(' ')[0] || 'Admin'} 👋
+            {greeting}, {user?.name?.split(' ')[0] || t('admin.roleLabel')} 👋
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Platform running live · {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+            {t('admin.overviewPage.platformRunningLive')} · {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
           </p>
         </div>
 
-        <div className="relative z-10 mt-4 flex items-center gap-3 sm:mt-0">
+        <div className="relative z-10 mt-4 flex flex-wrap items-center gap-3 sm:mt-0">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-success/15 px-3 py-1.5 text-xs font-semibold text-success">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" />
-            All systems operational
+            {t('admin.overviewPage.allSystemsOperational')}
           </span>
           <button
             onClick={refresh}
             className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 transition-colors"
           >
-            <RefreshCw size={13} /> Refresh
+            <RefreshCw size={13} /> {t('common.refresh')}
+          </button>
+          <button
+            onClick={handleExportCsv}
+            disabled={exportingCsv}
+            className="inline-flex items-center gap-2 rounded-xl bg-success/20 px-4 py-2 text-sm font-semibold text-success hover:bg-success/30 transition-colors disabled:opacity-60"
+          >
+            <Download size={13} />
+            {exportingCsv ? t('common.loading') : t('common.export')}
           </button>
         </div>
       </motion.div>
@@ -271,10 +369,10 @@ const Dashboard = () => {
           <div className="mb-5 flex items-center justify-between">
             <div>
               <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-                <TrendingUp size={12} /> Donation Trends
+                <TrendingUp size={12} /> {t('admin.analyticsPage.donationTrends')}
               </p>
               <h2 className="mt-1 text-base font-bold text-secondary-900 dark:text-white">
-                Last 6 months — Donations & Meals Saved
+                {t('admin.overviewPage.donationTrendsHeading')}
               </h2>
             </div>
           </div>
@@ -299,19 +397,19 @@ const Dashboard = () => {
                   <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                   <Tooltip content={<ChartTip />} cursor={{ fill: 'rgba(226,55,68,0.04)' }} />
-                  <Area type="monotone" dataKey="Donations" stroke={BRAND}   fill="url(#gradDon)"   strokeWidth={2.5} dot={false} name="Donations" />
-                  <Area type="monotone" dataKey="Meals"     stroke={SUCCESS} fill="url(#gradMeals)" strokeWidth={2.5} dot={false} name="Meals" />
+                  <Area type="monotone" dataKey="Donations" stroke={BRAND}   fill="url(#gradDon)"   strokeWidth={2.5} dot={false} name={t('impact.donationsLabel')} />
+                  <Area type="monotone" dataKey="Meals"     stroke={SUCCESS} fill="url(#gradMeals)" strokeWidth={2.5} dot={false} name={t('admin.overviewPage.mealsSavedLegend')} />
                 </AreaChart>
               </ResponsiveContainer>
               <div className="mt-3 flex gap-4 text-xs text-secondary-500">
-                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-primary" />Donations</span>
-                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-success" />Meals Saved</span>
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-primary" />{t('impact.donationsLabel')}</span>
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-success" />{t('admin.overviewPage.mealsSavedLegend')}</span>
               </div>
             </>
           ) : (
             <div className="flex h-48 flex-col items-center justify-center gap-2 text-center text-sm text-secondary-400">
               <TrendingUp size={28} className="opacity-20" />
-              <p>Donation trends will appear here as data accumulates.</p>
+              <p>{t('admin.overviewPage.trendsEmpty')}</p>
             </div>
           )}
         </div>
@@ -320,11 +418,11 @@ const Dashboard = () => {
         <div className="glass-card flex flex-col p-6">
           <div className="mb-4 flex items-center justify-between">
             <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-              <Activity size={12} /> Live Feed
+              <Activity size={12} /> {t('admin.overviewPage.liveFeedEyebrow')}
             </p>
             <span className="flex items-center gap-1 text-[10px] font-semibold text-success">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" />
-              Real-time
+              {t('admin.overviewPage.realTime')}
             </span>
           </div>
           <div className="flex-1 overflow-y-auto no-scrollbar" style={{ maxHeight: '18rem' }}>
@@ -332,11 +430,11 @@ const Dashboard = () => {
               {activity.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-2 py-8 text-center text-sm text-secondary-400 dark:text-slate-600">
                   <Zap size={24} className="opacity-20" />
-                  <p className="font-medium">Waiting for platform events…</p>
-                  <p className="text-xs">Donations, deliveries, and GPS pings appear here as they happen.</p>
+                  <p className="font-medium">{t('admin.overviewPage.waitingEvents')}</p>
+                  <p className="text-xs">{t('admin.overviewPage.eventsHint')}</p>
                 </div>
               ) : (
-                activity.map((ev, i) => <ActivityRow key={ev.id} event={ev} index={i} />)
+                activity.map((ev, i) => <ActivityRow key={ev.id} event={ev} index={i} t={t} />)
               )}
             </AnimatePresence>
           </div>
@@ -349,7 +447,7 @@ const Dashboard = () => {
         {statusBreakdown.length > 0 && (
           <div className="glass-card p-6">
             <p className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-              <BarChart2 size={12} /> Donation Breakdown
+              <BarChart2 size={12} /> {t('admin.overviewPage.donationBreakdownEyebrow')}
             </p>
             <ResponsiveContainer width="100%" height={140}>
               <PieChart>
@@ -379,25 +477,128 @@ const Dashboard = () => {
         </div>
       </div>
 
+      {/* ── Platform Growth + Top Performers ── */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Platform Growth chart */}
+        <div className="glass-card p-6 lg:col-span-2">
+          <div className="mb-5 flex items-center justify-between">
+            <div>
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
+                <TrendingUp size={12} /> {t('admin.overviewPage.platformGrowthEyebrow')}
+              </p>
+              <h2 className="mt-1 text-base font-bold text-secondary-900 dark:text-white">
+                {t('admin.overviewPage.platformGrowthHeading')}
+              </h2>
+            </div>
+          </div>
+          {growthLoading ? (
+            <div className="h-52 rounded-xl skeleton" />
+          ) : growthData.length > 0 ? (
+            <>
+              <ResponsiveContainer width="100%" height={200}>
+                <AreaChart data={growthData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="gradGrowthDon" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%"  stopColor={VIOLET}  stopOpacity={0.3} />
+                      <stop offset="95%" stopColor={VIOLET}  stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="gradGrowthDel" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%"  stopColor={SUCCESS} stopOpacity={0.25} />
+                      <stop offset="95%" stopColor={SUCCESS} stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                  <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 10, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                  <Tooltip content={<ChartTip />} cursor={{ fill: 'rgba(139,92,246,0.04)' }} />
+                  <Area type="monotone" dataKey="Donations"  stroke={VIOLET}  fill="url(#gradGrowthDon)" strokeWidth={2} dot={false} name={t('impact.donationsLabel')} />
+                  <Area type="monotone" dataKey="Deliveries" stroke={SUCCESS} fill="url(#gradGrowthDel)" strokeWidth={2} dot={false} name={t('admin.deliveries')} />
+                </AreaChart>
+              </ResponsiveContainer>
+              <div className="mt-3 flex gap-4 text-xs text-secondary-500">
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-violet-500" />{t('impact.donationsLabel')}</span>
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-success" />{t('admin.deliveries')}</span>
+              </div>
+            </>
+          ) : (
+            <div className="flex h-48 flex-col items-center justify-center gap-2 text-center text-sm text-secondary-400">
+              <TrendingUp size={28} className="opacity-20" />
+              <p>{t('admin.overviewPage.growthEmpty')}</p>
+            </div>
+          )}
+        </div>
+
+        {/* Top Performers */}
+        <div className="glass-card p-6">
+          <div className="mb-4 flex items-center justify-between">
+            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
+              <Trophy size={12} /> {t('admin.overviewPage.topPerformersEyebrow')}
+            </p>
+            <span className="text-[10px] text-secondary-400 dark:text-slate-500">{t('common.thisMonth')}</span>
+          </div>
+          {topLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3, 4, 5].map((i) => <div key={i} className="h-10 rounded-lg skeleton" />)}
+            </div>
+          ) : topVolunteers.length > 0 ? (
+            <div className="space-y-2">
+              {topVolunteers.map((v, i) => {
+                const rankColors = ['text-yellow-500', 'text-slate-400', 'text-orange-500', 'text-secondary-400', 'text-secondary-400'];
+                return (
+                  <div key={v._id || i} className="flex items-center gap-3 rounded-xl bg-secondary-50/50 px-3 py-2.5 dark:bg-white/[0.03]">
+                    <span className={`w-5 text-center text-xs font-extrabold ${rankColors[i] || 'text-secondary-400'}`}>
+                      #{i + 1}
+                    </span>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
+                      {(v.user?.name || v.name || '?').charAt(0).toUpperCase()}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-secondary-800 dark:text-slate-100">
+                        {v.user?.name || v.name || t('auth.volunteer')}
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] text-secondary-400">{t('admin.analyticsPage.deliveriesCount', { count: v.metrics?.deliveries ?? v.score ?? 0 })}</span>
+                        {v.metrics?.rating > 0 && <StarRating value={v.metrics.rating} />}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-2 py-6 text-center text-sm text-secondary-400">
+              <Trophy size={24} className="opacity-20" />
+              <p>{t('admin.overviewPage.noDataThisMonth')}</p>
+            </div>
+          )}
+          <Link
+            to="/leaderboard"
+            className="mt-4 flex items-center justify-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+          >
+            {t('admin.overviewPage.viewFullLeaderboard')} →
+          </Link>
+        </div>
+      </div>
+
       {/* ── Quick Operations ── */}
       <div className="glass-card p-6">
         <div className="mb-5 flex items-center justify-between">
           <div>
             <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-              <Zap size={12} /> Quick Operations
+              <Zap size={12} /> {t('admin.overviewPage.quickOpsEyebrow')}
             </p>
-            <h2 className="mt-1 text-base font-bold text-secondary-900 dark:text-white">Jump to any module</h2>
+            <h2 className="mt-1 text-base font-bold text-secondary-900 dark:text-white">{t('admin.overviewPage.quickOpsHeading')}</h2>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <OpsLink label="Live Fleet Map"  icon={Map}       href="/admin/live-map"    color={BRAND} />
-          <OpsLink label="AI Analytics"   icon={BarChart2} href="/admin/analytics"   color={ACCENT} />
-          <OpsLink label="User Mgmt"      icon={Users}     href="/admin/users"        color={SUCCESS} />
-          <OpsLink label="NGO Approvals"  icon={Building2} href="/admin/ngos"         color={ORANGE} />
-          <OpsLink label="Deliveries"     icon={Truck}     href="/admin/deliveries"   color={VIOLET} />
-          <OpsLink label="Donations"      icon={Soup}      href="/admin/donations"    color={BRAND} />
-          <OpsLink label="Export Reports" icon={FileDown}  href="/admin/reports"      color={SUCCESS} />
-          <OpsLink label="Audit Logs"     icon={ShieldCheck} href="/admin/audit-logs" color={ACCENT} />
+          <OpsLink label={t('admin.overviewPage.opsLinks.liveFleetMap')}  icon={Map}       href="/admin/live-map"    color={BRAND} />
+          <OpsLink label={t('admin.overviewPage.opsLinks.aiAnalytics')}   icon={BarChart2} href="/admin/analytics"   color={ACCENT} />
+          <OpsLink label={t('admin.overviewPage.opsLinks.userMgmt')}      icon={Users}     href="/admin/users"        color={SUCCESS} />
+          <OpsLink label={t('admin.overviewPage.opsLinks.ngoApprovals')}  icon={Building2} href="/admin/ngos"         color={ORANGE} />
+          <OpsLink label={t('admin.deliveries')}     icon={Truck}     href="/admin/deliveries"   color={VIOLET} />
+          <OpsLink label={t('admin.donations')}      icon={Soup}      href="/admin/donations"    color={BRAND} />
+          <OpsLink label={t('admin.overviewPage.opsLinks.exportReports')} icon={FileDown}  href="/admin/reports"      color={SUCCESS} />
+          <OpsLink label={t('admin.auditLogs')} icon={ShieldCheck} href="/admin/audit-logs" color={ACCENT} />
         </div>
       </div>
     </div>

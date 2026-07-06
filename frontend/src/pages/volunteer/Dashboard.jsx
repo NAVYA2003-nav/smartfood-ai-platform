@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import {
   Sparkles, ClipboardList, CheckCircle2, TrendingUp, Award, Navigation,
@@ -15,29 +16,29 @@ import useSocket from '../../hooks/useSocket';
 
 const VOLUNTEER_EVENTS = ['delivery:assigned', 'volunteer:location_update', 'donation:new'];
 
-const formatVolunteerEvent = (eventName, payload) => {
+const formatVolunteerEvent = (t, eventName, payload) => {
   switch (eventName) {
     case 'delivery:assigned':
-      return { title: 'New delivery assigned', detail: `Delivery ID: ${payload?.deliveryId || '—'}` };
+      return { title: t('volunteerDashboardPage.events.deliveryAssigned'), detail: t('volunteerDashboardPage.events.deliveryAssignedDetail', { id: payload?.deliveryId || '—' }) };
     case 'volunteer:location_update':
-      return { title: 'Location ping sent', detail: 'Your GPS position was updated' };
+      return { title: t('volunteerDashboardPage.events.locationPing'), detail: t('volunteerDashboardPage.events.locationPingDetail') };
     case 'donation:new':
-      return { title: 'New donation available', detail: payload?.foodName || 'Check the deliveries list' };
+      return { title: t('volunteerDashboardPage.events.newDonation'), detail: payload?.foodName || t('volunteerDashboardPage.events.checkDeliveries') };
     default:
       return { title: eventName, detail: '' };
   }
 };
 
-const formatRelative = (date) => {
+const formatRelative = (t, date) => {
   if (!date) return '';
   const diffMs = Date.now() - new Date(date).getTime();
   const minutes = Math.round(diffMs / 60000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1) return t('common.justNow');
+  if (minutes < 60) return t('common.minutesAgo', { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t('common.hoursAgo', { count: hours });
   const days = Math.round(hours / 24);
-  return `${days}d ago`;
+  return t('common.daysAgo', { count: days });
 };
 
 const EmptyState = ({ icon: Icon, label }) => (
@@ -50,6 +51,7 @@ const EmptyState = ({ icon: Icon, label }) => (
 const Dashboard = () => {
   const dispatch = useDispatch();
   const socket = useSocket();
+  const { t } = useTranslation();
   const { dashboard, dashboardStatus } = useSelector((state) => state.volunteer);
 
   useEffect(() => {
@@ -72,21 +74,21 @@ const Dashboard = () => {
       >
         <div>
           <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-            <Sparkles size={14} aria-hidden="true" /> Volunteer Dashboard
+            <Sparkles size={14} aria-hidden="true" /> {t('volunteer.dashboard')}
           </p>
           <h1 className="mt-2 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">
-            {profile.name ? `Hey ${profile.name.split(' ')[0]}, ready to make a difference?` : 'Ready to make a difference?'}
+            {profile.name ? t('volunteerDashboardPage.greeting', { name: profile.name.split(' ')[0] }) : t('volunteerDashboardPage.greetingGeneric')}
           </h1>
           <p className="mt-2 text-sm text-secondary-500 dark:text-slate-400">
             {profile.isAvailable
-              ? "You're marked as available — new deliveries will come your way."
-              : "You're marked as unavailable. Update your profile to start receiving deliveries."}
-            {profile.vehicleType && <span className="capitalize"> · Riding by {profile.vehicleType.replace(/_/g, ' ')}</span>}
+              ? t('volunteerDashboardPage.availableHint')
+              : t('volunteerDashboardPage.unavailableHint')}
+            {profile.vehicleType && <span className="capitalize"> · {t('volunteerDashboardPage.ridingBy', { vehicle: t(`volunteerProfilePage.vehicles.${profile.vehicleType === 'on_foot' ? 'onFoot' : profile.vehicleType}`, profile.vehicleType.replace(/_/g, ' ')) })}</span>}
           </p>
         </div>
         <Link to="/volunteer/deliveries" className="btn-primary shrink-0">
           <Truck size={18} aria-hidden="true" />
-          View Deliveries
+          {t('volunteer.deliveries')}
         </Link>
       </motion.div>
 
@@ -94,11 +96,11 @@ const Dashboard = () => {
         <SkeletonStatGrid count={5} />
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          <StatCard label="Assigned Deliveries" value={stats.assignedDeliveries} icon={ClipboardList} tone="primary" />
-          <StatCard label="Completed Deliveries" value={stats.completedDeliveries} icon={CheckCircle2} tone="success" />
-          <StatCard label="Success Rate" value={stats.successRate} suffix="%" icon={TrendingUp} tone="accent" />
-          <StatCard label="Volunteer Score" value={stats.volunteerScore} icon={Award} tone="warning" />
-          <StatCard label="Total Distance Covered" value={stats.totalDistanceCoveredKm} suffix=" km" icon={Navigation} tone="primary" />
+          <StatCard label={t('dashboard.pendingPickups')} value={stats.assignedDeliveries} icon={ClipboardList} tone="primary" />
+          <StatCard label={t('dashboard.completedDeliveries')} value={stats.completedDeliveries} icon={CheckCircle2} tone="success" />
+          <StatCard label={t('volunteerAnalyticsPage.successRate')} value={stats.successRate} suffix="%" icon={TrendingUp} tone="accent" />
+          <StatCard label={t('dashboard.rating')} value={stats.volunteerScore} icon={Award} tone="warning" />
+          <StatCard label={t('volunteerDashboardPage.totalDistance')} value={stats.totalDistanceCoveredKm} suffix=" km" icon={Navigation} tone="primary" />
         </div>
       )}
 
@@ -107,16 +109,16 @@ const Dashboard = () => {
           <div>
             <div className="mb-4 flex items-center justify-between">
               <h2 className="inline-flex items-center gap-2 text-lg font-bold text-secondary-900 dark:text-white">
-                <Truck size={18} className="text-primary" aria-hidden="true" /> Active Deliveries
+                <Truck size={18} className="text-primary" aria-hidden="true" /> {t('volunteer.activeDelivery')}
               </h2>
               <Link to="/volunteer/deliveries" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-                All deliveries <ArrowRight size={15} aria-hidden="true" />
+                {t('dashboard.viewAll')} <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </div>
             {isLoading ? (
               <div className="space-y-3">{Array.from({ length: 2 }).map((_, i) => <div key={i} className="skeleton h-44 w-full rounded-xl" />)}</div>
             ) : activeDeliveries.length === 0 ? (
-              <EmptyState icon={Truck} label="No active deliveries right now — accept an upcoming one to get rolling." />
+              <EmptyState icon={Truck} label={t('volunteer.noDeliveries')} />
             ) : (
               <div className="space-y-4">
                 {activeDeliveries.map((d) => <DeliveryCard key={d._id} delivery={d} />)}
@@ -127,13 +129,13 @@ const Dashboard = () => {
           <div>
             <div className="mb-4 flex items-center justify-between">
               <h2 className="inline-flex items-center gap-2 text-lg font-bold text-secondary-900 dark:text-white">
-                <CalendarClock size={18} className="text-accent-600 dark:text-accent-300" aria-hidden="true" /> Upcoming Deliveries
+                <CalendarClock size={18} className="text-accent-600 dark:text-accent-300" aria-hidden="true" /> {t('volunteerDashboardPage.upcomingDeliveries')}
               </h2>
             </div>
             {isLoading ? (
               <div className="space-y-3">{Array.from({ length: 1 }).map((_, i) => <div key={i} className="skeleton h-44 w-full rounded-xl" />)}</div>
             ) : upcomingDeliveries.length === 0 ? (
-              <EmptyState icon={CalendarClock} label="Nothing waiting on you yet — newly assigned deliveries will show up here first." />
+              <EmptyState icon={CalendarClock} label={t('volunteerDashboardPage.noUpcoming')} />
             ) : (
               <div className="space-y-4">
                 {upcomingDeliveries.map((d) => <DeliveryCard key={d._id} delivery={d} />)}
@@ -145,17 +147,17 @@ const Dashboard = () => {
         <div>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="inline-flex items-center gap-2 text-lg font-bold text-secondary-900 dark:text-white">
-              <Bell size={18} className="text-primary" aria-hidden="true" /> Recent Notifications
+              <Bell size={18} className="text-primary" aria-hidden="true" /> {t('notifications.title')}
             </h2>
             <Link to="/volunteer/notifications" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-              View all <ArrowRight size={15} aria-hidden="true" />
+              {t('dashboard.viewAll')} <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </div>
           <div className="glass-card space-y-2 p-4">
             {isLoading ? (
               Array.from({ length: 4 }).map((_, i) => <div key={i} className="skeleton h-14 w-full rounded-xl" />)
             ) : recentNotifications.length === 0 ? (
-              <EmptyState icon={Bell} label="No notifications yet." />
+              <EmptyState icon={Bell} label={t('notifications.noNotificationsHint')} />
             ) : (
               recentNotifications.map((n) => (
                 <div
@@ -170,7 +172,7 @@ const Dashboard = () => {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-secondary-900 dark:text-white">{n.title}</p>
                     <p className="truncate text-xs text-secondary-500 dark:text-slate-400">{n.message}</p>
-                    <p className="mt-0.5 text-xs text-secondary-400 dark:text-slate-500">{formatRelative(n.createdAt)}</p>
+                    <p className="mt-0.5 text-xs text-secondary-400 dark:text-slate-500">{formatRelative(t, n.createdAt)}</p>
                   </div>
                 </div>
               ))
@@ -181,8 +183,8 @@ const Dashboard = () => {
           <LiveActivityFeed
             socket={socket}
             events={VOLUNTEER_EVENTS}
-            formatEvent={formatVolunteerEvent}
-            title="Live Activity"
+            formatEvent={(eventName, payload) => formatVolunteerEvent(t, eventName, payload)}
+            title={t('common.liveActivity')}
             maxVisible={6}
           />
         </div>

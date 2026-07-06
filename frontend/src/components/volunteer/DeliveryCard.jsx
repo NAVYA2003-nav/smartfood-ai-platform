@@ -1,4 +1,5 @@
 import { Soup, Building2, MapPin, Navigation, Clock, Phone } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import StageBadge from './StageBadge';
 import PriorityBadge from './PriorityBadge';
 import DeliveryActions from './DeliveryActions';
@@ -14,6 +15,7 @@ const formatQuantity = (foodItem) => {
  * plus the contextual Accept / Start / View Route actions for this stage.
  */
 const DeliveryCard = ({ delivery, actions = true }) => {
+  const { t } = useTranslation();
   const { foodItem, donor, ngo, pickupAddress, dropAddress, distanceKm, etaMinutes, priority, stage, stageLabel } = delivery;
   const quantity = formatQuantity(foodItem);
 
@@ -25,7 +27,7 @@ const DeliveryCard = ({ delivery, actions = true }) => {
             <Soup size={20} aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-base font-bold text-secondary-900 dark:text-white">{foodItem?.foodName || 'Delivery'}</p>
+            <p className="truncate text-base font-bold text-secondary-900 dark:text-white">{foodItem?.foodName || t('cards.delivery')}</p>
             <p className="truncate text-xs text-secondary-400 dark:text-slate-500">
               {[quantity, foodItem?.estimatedMeals ? `~${foodItem.estimatedMeals} meals` : null].filter(Boolean).join(' · ') || '—'}
             </p>
@@ -43,9 +45,9 @@ const DeliveryCard = ({ delivery, actions = true }) => {
             <MapPin size={14} aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-secondary-400 dark:text-slate-500">Pickup — Donor</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-secondary-400 dark:text-slate-500">{t('cards.pickupDonor')}</p>
             <p className="truncate text-sm font-semibold text-secondary-900 dark:text-white">{donor?.name || '—'}</p>
-            <p className="truncate text-xs text-secondary-500 dark:text-slate-400">{pickupAddress || 'Address not set'}</p>
+            <p className="truncate text-xs text-secondary-500 dark:text-slate-400">{pickupAddress || t('cards.addressNotSet')}</p>
             {donor?.phone && (
               <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-secondary-400 dark:text-slate-500">
                 <Phone size={11} aria-hidden="true" /> {donor.phone}
@@ -59,9 +61,9 @@ const DeliveryCard = ({ delivery, actions = true }) => {
             <Building2 size={14} aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-secondary-400 dark:text-slate-500">Drop-off — NGO</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-secondary-400 dark:text-slate-500">{t('cards.dropoffNgo')}</p>
             <p className="truncate text-sm font-semibold text-secondary-900 dark:text-white">{ngo?.name || '—'}</p>
-            <p className="truncate text-xs text-secondary-500 dark:text-slate-400">{dropAddress || 'Address not set'}</p>
+            <p className="truncate text-xs text-secondary-500 dark:text-slate-400">{dropAddress || t('cards.addressNotSet')}</p>
             {ngo?.phone && (
               <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-secondary-400 dark:text-slate-500">
                 <Phone size={11} aria-hidden="true" /> {ngo.phone}
@@ -73,10 +75,10 @@ const DeliveryCard = ({ delivery, actions = true }) => {
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-secondary-200 px-2.5 py-1 font-semibold text-secondary-600 dark:border-white/10 dark:text-slate-300">
-          <Navigation size={12} aria-hidden="true" /> {distanceKm} km
+          <Navigation size={12} aria-hidden="true" /> {t('cards.distanceKm', { km: distanceKm })}
         </span>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-secondary-200 px-2.5 py-1 font-semibold text-secondary-600 dark:border-white/10 dark:text-slate-300">
-          <Clock size={12} aria-hidden="true" /> ETA ~{etaMinutes} min
+          <Clock size={12} aria-hidden="true" /> {t('cards.etaMinutes', { minutes: etaMinutes })}
         </span>
       </div>
 

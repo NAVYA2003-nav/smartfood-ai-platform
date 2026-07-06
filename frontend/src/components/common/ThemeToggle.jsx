@@ -1,8 +1,10 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { toggleTheme } from '../../store/slices/uiSlice';
 
 const ThemeToggle = ({ className = '' }) => {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const theme = useSelector((state) => state.ui.theme);
   const isDark = theme === 'dark';
@@ -11,7 +13,7 @@ const ThemeToggle = ({ className = '' }) => {
     <button
       type="button"
       onClick={() => dispatch(toggleTheme())}
-      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      aria-label={isDark ? t('common.switchToLight') : t('common.switchToDark')}
       aria-pressed={isDark}
       className={`relative inline-flex h-9 w-16 items-center rounded-full border border-secondary-200 dark:border-white/15 bg-white/70 dark:bg-white/5 px-1 backdrop-blur-md transition-colors duration-300 ${className}`}
     >

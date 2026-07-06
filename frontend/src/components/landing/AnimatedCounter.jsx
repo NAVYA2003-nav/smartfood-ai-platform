@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useInView, useMotionValue, useSpring } from 'framer-motion';
 
-const AnimatedCounter = ({ value, suffix = '', duration = 1.6, decimals = 0 }) => {
+const AnimatedCounter = ({ value, prefix = '', suffix = '', duration = 1.6, decimals = 0 }) => {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: '-80px' });
   const [display, setDisplay] = useState(0);
@@ -24,6 +24,7 @@ const AnimatedCounter = ({ value, suffix = '', duration = 1.6, decimals = 0 }) =
 
   return (
     <span ref={ref}>
+      {prefix}
       {formatted}
       {suffix}
     </span>

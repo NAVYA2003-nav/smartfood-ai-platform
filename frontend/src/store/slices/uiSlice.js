@@ -17,9 +17,12 @@ const applyThemeClass = (theme) => {
 const initialTheme = getInitialTheme();
 applyThemeClass(initialTheme);
 
+const LANG_KEY = 'sf_language';
+
 const initialState = {
   theme: initialTheme,
   isMobileNavOpen: false,
+  language: localStorage.getItem(LANG_KEY) || 'en',
 };
 
 const uiSlice = createSlice({
@@ -42,8 +45,12 @@ const uiSlice = createSlice({
     closeMobileNav: (state) => {
       state.isMobileNavOpen = false;
     },
+    setLanguage: (state, action) => {
+      state.language = action.payload;
+      localStorage.setItem(LANG_KEY, action.payload);
+    },
   },
 });
 
-export const { toggleTheme, setTheme, toggleMobileNav, closeMobileNav } = uiSlice.actions;
+export const { toggleTheme, setTheme, toggleMobileNav, closeMobileNav, setLanguage } = uiSlice.actions;
 export default uiSlice.reducer;

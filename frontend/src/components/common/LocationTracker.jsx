@@ -1,28 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import api from '../../services/api';
+import { reverseGeocode } from '../../utils/geolocation';
 
 // Nominatim rate-limit: 1 req/s — we call at most once per 30 s so this is fine
-const NOMINATIM = 'https://nominatim.openstreetmap.org/reverse';
 const INTERVAL_MS = 30_000;
-
-async function reverseGeocode(lat, lng) {
-  try {
-    const r = await fetch(`${NOMINATIM}?lat=${lat}&lon=${lng}&format=json`, {
-      headers: { 'Accept-Language': 'en', 'User-Agent': 'SmartFoodAI/1.0' },
-    });
-    if (!r.ok) return {};
-    const geo = await r.json();
-    return {
-      address: geo.display_name || '',
-      city: geo.address?.city || geo.address?.town || geo.address?.village || '',
-      state: geo.address?.state || '',
-      country: geo.address?.country || '',
-    };
-  } catch {
-    return {};
-  }
-}
 
 export default function LocationTracker() {
   // Only track the userId — avoids re-triggering on profile updates

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Activity, Database, Server, Radio, MemoryStick, Cpu, Clock, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { fetchSystemHealth } from '../../store/slices/adminSlice';
 
 const REFRESH_MS = 10000;
@@ -17,11 +18,12 @@ const formatUptime = (seconds) => {
 };
 
 const StatusIndicator = ({ status }) => {
+  const { t } = useTranslation();
   const ok = status === 'operational' || status === 'connected';
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${ok ? 'border-success/30 bg-success/10 text-success' : 'border-danger/30 bg-danger/10 text-danger'}`}>
       {ok ? <CheckCircle2 size={13} aria-hidden="true" /> : <AlertCircle size={13} aria-hidden="true" />}
-      {ok ? 'Operational' : status || 'Unknown'}
+      {ok ? t('admin.systemHealthPage.operational') : status || t('admin.systemHealthPage.unknown')}
     </span>
   );
 };
@@ -43,6 +45,7 @@ const MetricRow = ({ label, value }) => (
 );
 
 const SystemHealth = () => {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const { systemHealth, systemHealthStatus } = useSelector((state) => state.admin);
 
@@ -61,16 +64,16 @@ const SystemHealth = () => {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-            <Activity size={14} aria-hidden="true" /> System Health
+            <Activity size={14} aria-hidden="true" /> {t('admin.systemHealthPage.eyebrow')}
           </p>
-          <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">Infrastructure status</h1>
+          <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">{t('admin.systemHealthPage.heading')}</h1>
           <p className="mt-2 max-w-2xl text-sm text-secondary-500 dark:text-slate-400">
-            Live metrics read directly from the running Node.js process and operating system. Refreshes automatically every 10 seconds.
+            {t('admin.systemHealthPage.subheading')}
           </p>
         </div>
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1.5 text-xs font-semibold text-success">
-            <RefreshCw size={12} aria-hidden="true" /> Auto-refreshing
+            <RefreshCw size={12} aria-hidden="true" /> {t('admin.systemHealthPage.autoRefreshing')}
           </span>
           {h?.timestamp && (
             <span className="inline-flex items-center gap-1.5 text-xs text-secondary-400 dark:text-slate-500">
@@ -96,8 +99,8 @@ const SystemHealth = () => {
                 <StatusIndicator status={h?.mongo?.status} />
               </div>
               <div className="space-y-1">
-                <MetricRow label="Host" value={h?.mongo?.host || '—'} />
-                <MetricRow label="Database" value={h?.mongo?.name || '—'} />
+                <MetricRow label={t('admin.systemHealthPage.host')} value={h?.mongo?.host || '—'} />
+                <MetricRow label={t('admin.systemHealthPage.database')} value={h?.mongo?.name || '—'} />
               </div>
             </div>
 
@@ -109,8 +112,8 @@ const SystemHealth = () => {
                 <StatusIndicator status={h?.api?.status} />
               </div>
               <div className="space-y-1">
-                <MetricRow label="Uptime" value={formatUptime(h?.uptimeSeconds)} />
-                <MetricRow label="Process uptime" value={formatUptime(h?.api?.uptimeSeconds)} />
+                <MetricRow label={t('admin.systemHealthPage.uptime')} value={formatUptime(h?.uptimeSeconds)} />
+                <MetricRow label={t('admin.systemHealthPage.processUptime')} value={formatUptime(h?.api?.uptimeSeconds)} />
               </div>
             </div>
 
@@ -122,7 +125,7 @@ const SystemHealth = () => {
                 <StatusIndicator status={h?.socket?.status} />
               </div>
               <div className="space-y-1">
-                <MetricRow label="Connected clients" value={h?.socket?.connectedClients ?? '—'} />
+                <MetricRow label={t('admin.systemHealthPage.connectedClients')} value={h?.socket?.connectedClients ?? '—'} />
               </div>
             </div>
           </div>
@@ -130,23 +133,23 @@ const SystemHealth = () => {
           {/* Memory */}
           <div className="glass-card p-6">
             <h2 className="mb-4 inline-flex items-center gap-2 text-base font-bold text-secondary-900 dark:text-white">
-              <MemoryStick size={16} className="text-primary" aria-hidden="true" /> Memory
+              <MemoryStick size={16} className="text-primary" aria-hidden="true" /> {t('admin.systemHealthPage.memory')}
             </h2>
             <div className="grid gap-6 sm:grid-cols-2">
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-secondary-500 dark:text-slate-400">System memory used</span>
+                  <span className="text-secondary-500 dark:text-slate-400">{t('admin.systemHealthPage.systemMemoryUsed')}</span>
                   <span className="font-bold text-secondary-900 dark:text-white">{h?.memory?.systemUsedPercent ?? 0}%</span>
                 </div>
                 <MeterBar percent={h?.memory?.systemUsedPercent} />
                 <p className="text-xs text-secondary-400 dark:text-slate-500">
-                  {h?.memory?.systemFreeMB ?? 0} MB free of {h?.memory?.systemTotalMB ?? 0} MB total
+                  {t('admin.systemHealthPage.freeOfTotal', { free: h?.memory?.systemFreeMB ?? 0, total: h?.memory?.systemTotalMB ?? 0 })}
                 </p>
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-secondary-500 dark:text-slate-400">Heap used</span>
+                  <span className="text-secondary-500 dark:text-slate-400">{t('admin.systemHealthPage.heapUsed')}</span>
                   <span className="font-bold text-secondary-900 dark:text-white">
                     {h?.memory?.heapUsedMB ?? 0} / {h?.memory?.heapTotalMB ?? 0} MB
                   </span>
@@ -155,7 +158,7 @@ const SystemHealth = () => {
                   percent={h?.memory?.heapTotalMB ? Math.round((h.memory.heapUsedMB / h.memory.heapTotalMB) * 100) : 0}
                   colorClass="bg-accent"
                 />
-                <p className="text-xs text-secondary-400 dark:text-slate-500">RSS: {h?.memory?.rssMB ?? 0} MB</p>
+                <p className="text-xs text-secondary-400 dark:text-slate-500">{t('admin.systemHealthPage.rss', { value: h?.memory?.rssMB ?? 0 })}</p>
               </div>
             </div>
           </div>
@@ -163,21 +166,21 @@ const SystemHealth = () => {
           {/* CPU */}
           <div className="glass-card p-6">
             <h2 className="mb-4 inline-flex items-center gap-2 text-base font-bold text-secondary-900 dark:text-white">
-              <Cpu size={16} className="text-success" aria-hidden="true" /> CPU
+              <Cpu size={16} className="text-success" aria-hidden="true" /> {t('admin.systemHealthPage.cpu')}
             </h2>
             <div className="grid gap-5 sm:grid-cols-4">
               <div className="rounded-xl border border-secondary-200/70 p-4 text-center dark:border-white/10">
                 <p className="text-2xl font-extrabold text-secondary-900 dark:text-white">{h?.cpu?.cores ?? '—'}</p>
-                <p className="mt-1 text-xs uppercase tracking-wide text-secondary-400 dark:text-slate-500">Cores</p>
+                <p className="mt-1 text-xs uppercase tracking-wide text-secondary-400 dark:text-slate-500">{t('admin.systemHealthPage.cores')}</p>
               </div>
               {[
-                { label: '1 min avg', value: h?.cpu?.loadAvg1m },
-                { label: '5 min avg', value: h?.cpu?.loadAvg5m },
-                { label: '15 min avg', value: h?.cpu?.loadAvg15m },
-              ].map(({ label, value }) => (
-                <div key={label} className="space-y-2 rounded-xl border border-secondary-200/70 p-4 dark:border-white/10">
+                { key: 'loadAvg1m', value: h?.cpu?.loadAvg1m },
+                { key: 'loadAvg5m', value: h?.cpu?.loadAvg5m },
+                { key: 'loadAvg15m', value: h?.cpu?.loadAvg15m },
+              ].map(({ key, value }) => (
+                <div key={key} className="space-y-2 rounded-xl border border-secondary-200/70 p-4 dark:border-white/10">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-secondary-500 dark:text-slate-400">{label}</span>
+                    <span className="text-secondary-500 dark:text-slate-400">{t(`admin.systemHealthPage.${key}`)}</span>
                     <span className="font-bold text-secondary-900 dark:text-white">{value ?? 0}</span>
                   </div>
                   <MeterBar

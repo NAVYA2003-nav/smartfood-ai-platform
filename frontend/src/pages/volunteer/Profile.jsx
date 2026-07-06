@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { UserCircle, KeyRound, Save, LogOut, Bike, Car, Truck, Footprints, MoreHorizontal, Star, Award, Gift } from 'lucide-react';
 import FormField from '../../components/common/FormField';
 import Alert from '../../components/common/Alert';
@@ -9,22 +10,31 @@ import LocationPicker from '../../components/dashboard/LocationPicker';
 import { updateProfile, changePassword, logout, clearAuthFeedback } from '../../store/slices/authSlice';
 
 const VEHICLE_TYPES = [
-  { key: 'bike', label: 'Bike', icon: Bike },
-  { key: 'car', label: 'Car', icon: Car },
-  { key: 'van', label: 'Van', icon: Truck },
-  { key: 'on_foot', label: 'On foot', icon: Footprints },
-  { key: 'other', label: 'Other', icon: MoreHorizontal },
+  { key: 'bike', tKey: 'volunteerProfilePage.vehicles.bike', icon: Bike },
+  { key: 'car', tKey: 'volunteerProfilePage.vehicles.car', icon: Car },
+  { key: 'van', tKey: 'volunteerProfilePage.vehicles.van', icon: Truck },
+  { key: 'on_foot', tKey: 'volunteerProfilePage.vehicles.onFoot', icon: Footprints },
+  { key: 'other', tKey: 'volunteerProfilePage.vehicles.other', icon: MoreHorizontal },
 ];
 
 const toLocationValue = (location) => {
   if (!location?.coordinates?.length) return null;
   const [lng, lat] = location.coordinates;
-  return { lat, lng, address: location.address || '' };
+  return {
+    lat,
+    lng,
+    address: location.address || '',
+    city: location.city || '',
+    state: location.state || '',
+    pincode: location.pincode || '',
+    country: location.country || '',
+  };
 };
 
 const Profile = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { user, actionStatus, actionError, actionMessage } = useSelector((state) => state.auth);
   const volunteerProfile = user?.volunteerProfile || {};
 
@@ -82,6 +92,10 @@ const Profile = () => {
         locationLat: location?.lat,
         locationLng: location?.lng,
         locationAddress: location?.address?.trim(),
+        locationCity: location?.city,
+        locationState: location?.state,
+        locationPincode: location?.pincode,
+        locationCountry: location?.country,
       })
     );
   };
@@ -89,9 +103,9 @@ const Profile = () => {
   const handlePasswordSubmit = (e) => {
     e.preventDefault();
     const errors = {};
-    if (!passwordForm.currentPassword) errors.currentPassword = 'Current password is required';
-    if (passwordForm.newPassword.length < 8) errors.newPassword = 'New password must be at least 8 characters';
-    if (passwordForm.newPassword !== passwordForm.confirmPassword) errors.confirmPassword = 'Passwords do not match';
+    if (!passwordForm.currentPassword) errors.currentPassword = t('errors.requiredField');
+    if (passwordForm.newPassword.length < 8) errors.newPassword = t('validation.minLength', { field: t('profile.newPassword'), min: 8 });
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) errors.confirmPassword = t('errors.passwordMismatch');
     setPasswordErrors(errors);
     if (Object.keys(errors).length) return;
 
@@ -104,11 +118,11 @@ const Profile = () => {
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-          <UserCircle size={14} aria-hidden="true" /> Profile
+          <UserCircle size={14} aria-hidden="true" /> {t('volunteer.profile')}
         </p>
-        <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">Volunteer settings</h1>
+        <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">{t('volunteerProfilePage.heading')}</h1>
         <p className="mt-2 text-sm text-secondary-500 dark:text-slate-400">
-          Your vehicle, availability and live location decide which deliveries reach you — keep them current.
+          {t('volunteerProfilePage.subheading')}
         </p>
       </div>
 
@@ -116,37 +130,37 @@ const Profile = () => {
         <div className="glass-card flex flex-col items-center gap-1.5 p-4 text-center">
           <span className="grid h-9 w-9 place-items-center rounded-lg bg-warning/10 text-warning"><Star size={16} aria-hidden="true" /></span>
           <p className="text-lg font-extrabold text-secondary-900 dark:text-white">{volunteerProfile.rating || 0}<span className="text-xs font-medium text-secondary-400">/5</span></p>
-          <p className="text-xs font-medium text-secondary-400 dark:text-slate-500">Rating</p>
+          <p className="text-xs font-medium text-secondary-400 dark:text-slate-500">{t('volunteerProfilePage.rating')}</p>
         </div>
         <div className="glass-card flex flex-col items-center gap-1.5 p-4 text-center">
           <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary"><Award size={16} aria-hidden="true" /></span>
           <p className="text-lg font-extrabold text-secondary-900 dark:text-white">{volunteerProfile.score || 0}</p>
-          <p className="text-xs font-medium text-secondary-400 dark:text-slate-500">Score</p>
+          <p className="text-xs font-medium text-secondary-400 dark:text-slate-500">{t('volunteerProfilePage.score')}</p>
         </div>
         <div className="glass-card flex flex-col items-center gap-1.5 p-4 text-center">
           <span className="grid h-9 w-9 place-items-center rounded-lg bg-accent/10 text-accent-600 dark:text-accent-300"><Gift size={16} aria-hidden="true" /></span>
           <p className="text-lg font-extrabold text-secondary-900 dark:text-white">{volunteerProfile.rewardsPoints || 0}</p>
-          <p className="text-xs font-medium text-secondary-400 dark:text-slate-500">Reward points</p>
+          <p className="text-xs font-medium text-secondary-400 dark:text-slate-500">{t('volunteerProfilePage.rewardPoints')}</p>
         </div>
       </div>
 
       <form onSubmit={handleProfileSubmit} className="glass-card space-y-5 p-6">
-        <h2 className="text-lg font-bold text-secondary-900 dark:text-white">Volunteer details</h2>
+        <h2 className="text-lg font-bold text-secondary-900 dark:text-white">{t('volunteerProfilePage.detailsHeading')}</h2>
         {profileFeedback.error && <Alert variant="error">{profileFeedback.error}</Alert>}
         {profileFeedback.message && profileFeedback.status === 'succeeded' && <Alert variant="success">{profileFeedback.message}</Alert>}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Full name" id="name" required>
+          <FormField label={t('auth.name')} id="name" required>
             <input id="name" type="text" className="input-field" value={profileForm.name} onChange={updateField('name')} />
           </FormField>
-          <FormField label="Phone number" id="phone" hint="Optional — e.g. +911234567890">
+          <FormField label={t('auth.phone')} id="phone" hint={t('volunteerProfilePage.phoneHint')}>
             <input id="phone" type="tel" className="input-field" value={profileForm.phone} onChange={updateField('phone')} />
           </FormField>
         </div>
 
-        <FormField label="Vehicle type" hint="Determines your travel speed for ETA estimates">
+        <FormField label={t('profile.vehicleType')} hint={t('volunteerProfilePage.vehicleHint')}>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-            {VEHICLE_TYPES.map(({ key, label, icon: Icon }) => (
+            {VEHICLE_TYPES.map(({ key, tKey, icon: Icon }) => (
               <button
                 key={key}
                 type="button"
@@ -158,13 +172,13 @@ const Profile = () => {
                 }`}
               >
                 <Icon size={18} aria-hidden="true" />
-                {label}
+                {t(tKey)}
               </button>
             ))}
           </div>
         </FormField>
 
-        <FormField label="Availability" hint="Toggle off when you can't take new deliveries — you won't be assigned new ones while unavailable">
+        <FormField label={t('profile.isAvailable')} hint={t('volunteerProfilePage.availabilityHint')}>
           <button
             type="button"
             role="switch"
@@ -179,44 +193,44 @@ const Profile = () => {
             <span className={`relative h-5 w-9 rounded-full transition-colors ${profileForm.isAvailable ? 'bg-success' : 'bg-secondary-300 dark:bg-white/10'}`}>
               <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${profileForm.isAvailable ? 'translate-x-[1.125rem]' : 'translate-x-0.5'}`} />
             </span>
-            {profileForm.isAvailable ? 'Available for deliveries' : 'Unavailable'}
+            {profileForm.isAvailable ? t('profile.isAvailable') : t('volunteerProfilePage.unavailable')}
           </button>
         </FormField>
 
-        <FormField label="Your live location" hint="Real coordinates power delivery matching, distance scoring and your live navigation map — set this accurately">
+        <FormField label={t('volunteerProfilePage.locationLabel')} hint={t('volunteerProfilePage.locationHint')}>
           <LocationPicker value={location} onChange={setLocation} />
         </FormField>
 
         <button type="submit" disabled={isSavingProfile} className="btn-primary">
           {isSavingProfile ? <Spinner size={18} /> : <Save size={18} aria-hidden="true" />}
-          {isSavingProfile ? 'Saving…' : 'Save changes'}
+          {isSavingProfile ? t('common.loading') : t('profile.updateProfile')}
         </button>
       </form>
 
       <form onSubmit={handlePasswordSubmit} className="glass-card space-y-5 p-6">
         <h2 className="inline-flex items-center gap-2 text-lg font-bold text-secondary-900 dark:text-white">
-          <KeyRound size={18} className="text-primary" aria-hidden="true" /> Change password
+          <KeyRound size={18} className="text-primary" aria-hidden="true" /> {t('profile.changePassword')}
         </h2>
         {passwordFeedback.error && <Alert variant="error">{passwordFeedback.error}</Alert>}
         {passwordFeedback.message && passwordFeedback.status === 'succeeded' && (
-          <Alert variant="success">{passwordFeedback.message} Signing you out…</Alert>
+          <Alert variant="success">{passwordFeedback.message} {t('volunteerProfilePage.signingOut')}</Alert>
         )}
 
-        <FormField label="Current password" id="currentPassword" error={passwordErrors.currentPassword} required>
+        <FormField label={t('profile.currentPassword')} id="currentPassword" error={passwordErrors.currentPassword} required>
           <input id="currentPassword" type="password" className="input-field" value={passwordForm.currentPassword} onChange={updatePasswordField('currentPassword')} />
         </FormField>
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="New password" id="newPassword" error={passwordErrors.newPassword} required hint="At least 8 characters">
+          <FormField label={t('profile.newPassword')} id="newPassword" error={passwordErrors.newPassword} required hint={t('validation.minLengthHint', { min: 8 })}>
             <input id="newPassword" type="password" className="input-field" value={passwordForm.newPassword} onChange={updatePasswordField('newPassword')} />
           </FormField>
-          <FormField label="Confirm new password" id="confirmPassword" error={passwordErrors.confirmPassword} required>
+          <FormField label={t('profile.confirmPassword')} id="confirmPassword" error={passwordErrors.confirmPassword} required>
             <input id="confirmPassword" type="password" className="input-field" value={passwordForm.confirmPassword} onChange={updatePasswordField('confirmPassword')} />
           </FormField>
         </div>
 
         <button type="submit" disabled={isChangingPassword} className="btn-secondary">
           {isChangingPassword ? <Spinner size={18} /> : <LogOut size={18} aria-hidden="true" />}
-          {isChangingPassword ? 'Updating…' : 'Change password & sign out'}
+          {isChangingPassword ? t('common.loading') : t('profile.changePassword')}
         </button>
       </form>
     </div>

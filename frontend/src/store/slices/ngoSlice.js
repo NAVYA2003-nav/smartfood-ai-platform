@@ -10,6 +10,7 @@ import {
   assignVolunteer as assignVolunteerRequest,
   getAnalytics,
   getHeatmap,
+  rateDeliveryVolunteer,
 } from '../../services/ngoService';
 
 const extractErrorMessage = (error, fallback) =>
@@ -99,6 +100,17 @@ export const fetchNgoHeatmap = createAsyncThunk('ngo/fetchHeatmap', async (_, { 
   }
 });
 
+export const submitVolunteerRating = createAsyncThunk(
+  'ngo/submitVolunteerRating',
+  async ({ deliveryId, score, feedback }, { rejectWithValue }) => {
+    try {
+      return await rateDeliveryVolunteer(deliveryId, score, feedback);
+    } catch (err) {
+      return rejectWithValue(extractErrorMessage(err, 'Could not submit rating'));
+    }
+  }
+);
+
 const initialState = {
   dashboard: null,
   dashboardStatus: 'idle',
@@ -127,6 +139,7 @@ const initialState = {
   actionStatus: {
     accept: 'idle',
     assignVolunteer: 'idle',
+    rateVolunteer: 'idle',
   },
   actionMessage: null,
   actionError: null,
@@ -310,6 +323,24 @@ const ngoSlice = createSlice({
       .addCase(fetchNgoHeatmap.rejected, (state, action) => {
         state.heatmapStatus = 'failed';
         state.error = action.payload || 'Could not load heatmap';
+      })
+
+      // ---- rate volunteer ----
+      .addCase(submitVolunteerRating.pending, (state) => {
+        state.actionStatus.rateVolunteer = 'loading';
+        state.actionError = null;
+        state.actionMessage = null;
+      })
+      .addCase(submitVolunteerRating.fulfilled, (state, action) => {
+        state.actionStatus.rateVolunteer = 'succeeded';
+        state.actionMessage = action.payload?.message || 'Rating submitted';
+        if (state.currentRequest?.delivery) {
+          state.currentRequest.delivery.ngoRatingOfVolunteer = action.payload?.data?.rating || null;
+        }
+      })
+      .addCase(submitVolunteerRating.rejected, (state, action) => {
+        state.actionStatus.rateVolunteer = 'failed';
+        state.actionError = action.payload || 'Could not submit rating';
       });
   },
 });

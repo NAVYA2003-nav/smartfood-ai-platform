@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
 import { UserCircle, KeyRound, Save, LogOut } from 'lucide-react';
 import FormField from '../../components/common/FormField';
 import Alert from '../../components/common/Alert';
@@ -11,12 +12,21 @@ import { updateProfile, changePassword, logout, clearAuthFeedback } from '../../
 const toLocationValue = (location) => {
   if (!location?.coordinates?.length) return null;
   const [lng, lat] = location.coordinates;
-  return { lat, lng, address: location.address || '' };
+  return {
+    lat,
+    lng,
+    address: location.address || '',
+    city: location.city || '',
+    state: location.state || '',
+    pincode: location.pincode || '',
+    country: location.country || '',
+  };
 };
 
 const Profile = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { user, actionStatus, actionError, actionMessage } = useSelector((state) => state.auth);
 
   const [profileForm, setProfileForm] = useState(() => ({
@@ -75,6 +85,10 @@ const Profile = () => {
         locationLat: location?.lat,
         locationLng: location?.lng,
         locationAddress: location?.address?.trim(),
+        locationCity: location?.city,
+        locationState: location?.state,
+        locationPincode: location?.pincode,
+        locationCountry: location?.country,
       })
     );
   };
@@ -82,9 +96,9 @@ const Profile = () => {
   const handlePasswordSubmit = (e) => {
     e.preventDefault();
     const errors = {};
-    if (!passwordForm.currentPassword) errors.currentPassword = 'Current password is required';
-    if (passwordForm.newPassword.length < 8) errors.newPassword = 'New password must be at least 8 characters';
-    if (passwordForm.newPassword !== passwordForm.confirmPassword) errors.confirmPassword = 'Passwords do not match';
+    if (!passwordForm.currentPassword) errors.currentPassword = t('errors.requiredField');
+    if (passwordForm.newPassword.length < 8) errors.newPassword = t('validation.minLength', { field: t('profile.newPassword'), min: 8 });
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) errors.confirmPassword = t('errors.passwordMismatch');
     setPasswordErrors(errors);
     if (Object.keys(errors).length) return;
 
@@ -97,75 +111,75 @@ const Profile = () => {
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-          <UserCircle size={14} aria-hidden="true" /> Profile
+          <UserCircle size={14} aria-hidden="true" /> {t('ngo.profile')}
         </p>
-        <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">Organisation settings</h1>
+        <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">{t('ngo.profileHeading')}</h1>
         <p className="mt-2 text-sm text-secondary-500 dark:text-slate-400">
-          Your real location and capacity drive every match the AI engine makes — keep them accurate.
+          {t('ngo.profileSubheading')}
         </p>
       </div>
 
       <form onSubmit={handleProfileSubmit} className="glass-card space-y-5 p-6">
-        <h2 className="text-lg font-bold text-secondary-900 dark:text-white">Organisation details</h2>
+        <h2 className="text-lg font-bold text-secondary-900 dark:text-white">{t('ngo.profileDetailsHeading')}</h2>
         {profileFeedback.error && <Alert variant="error">{profileFeedback.error}</Alert>}
         {profileFeedback.message && profileFeedback.status === 'succeeded' && <Alert variant="success">{profileFeedback.message}</Alert>}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Contact name" id="name" required>
+          <FormField label={t('ngo.contactName')} id="name" required>
             <input id="name" type="text" className="input-field" value={profileForm.name} onChange={updateProfileField('name')} />
           </FormField>
-          <FormField label="Phone number" id="phone" hint="Optional — e.g. +911234567890">
+          <FormField label={t('ngo.phoneNumber')} id="phone" hint={t('ngo.phoneHint')}>
             <input id="phone" type="tel" className="input-field" value={profileForm.phone} onChange={updateProfileField('phone')} />
           </FormField>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Organisation name" id="organizationName" required>
+          <FormField label={t('profile.organization')} id="organizationName" required>
             <input id="organizationName" type="text" className="input-field" value={profileForm.organizationName} onChange={updateProfileField('organizationName')} />
           </FormField>
-          <FormField label="Registration number" id="registrationNumber" hint="Optional — your NGO's official registration ID">
+          <FormField label={t('ngo.registrationNumber')} id="registrationNumber" hint={t('ngo.registrationNumberHint')}>
             <input id="registrationNumber" type="text" className="input-field" value={profileForm.registrationNumber} onChange={updateProfileField('registrationNumber')} />
           </FormField>
         </div>
 
-        <FormField label="Daily capacity" id="capacity" hint="Roughly how many meals can your organisation handle per day? Used by the AI engine's demand scoring.">
+        <FormField label={t('profile.capacity')} id="capacity" hint={t('ngo.dailyCapacityHint')}>
           <input id="capacity" type="number" min="0" className="input-field max-w-xs" value={profileForm.capacity} onChange={updateProfileField('capacity')} />
         </FormField>
 
-        <FormField label="NGO location" hint="Real coordinates power geo-matching, distance scoring and the volunteer finder — set this accurately">
+        <FormField label={t('ngo.locationFieldLabel')} hint={t('ngo.locationFieldHint')}>
           <LocationPicker value={location} onChange={setLocation} />
         </FormField>
 
         <button type="submit" disabled={isSavingProfile} className="btn-primary">
           {isSavingProfile ? <Spinner size={18} /> : <Save size={18} aria-hidden="true" />}
-          {isSavingProfile ? 'Saving…' : 'Save changes'}
+          {isSavingProfile ? t('common.loading') : t('profile.updateProfile')}
         </button>
       </form>
 
       <form onSubmit={handlePasswordSubmit} className="glass-card space-y-5 p-6">
         <h2 className="inline-flex items-center gap-2 text-lg font-bold text-secondary-900 dark:text-white">
-          <KeyRound size={18} className="text-primary" aria-hidden="true" /> Change password
+          <KeyRound size={18} className="text-primary" aria-hidden="true" /> {t('ngo.changePasswordHeading')}
         </h2>
         {passwordFeedback.error && <Alert variant="error">{passwordFeedback.error}</Alert>}
         {passwordFeedback.message && passwordFeedback.status === 'succeeded' && (
-          <Alert variant="success">{passwordFeedback.message} Signing you out…</Alert>
+          <Alert variant="success">{passwordFeedback.message} {t('profile.signingOut')}</Alert>
         )}
 
-        <FormField label="Current password" id="currentPassword" error={passwordErrors.currentPassword} required>
+        <FormField label={t('profile.currentPassword')} id="currentPassword" error={passwordErrors.currentPassword} required>
           <input id="currentPassword" type="password" className="input-field" value={passwordForm.currentPassword} onChange={updatePasswordField('currentPassword')} />
         </FormField>
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="New password" id="newPassword" error={passwordErrors.newPassword} required hint="At least 8 characters">
+          <FormField label={t('profile.newPassword')} id="newPassword" error={passwordErrors.newPassword} required hint="At least 8 characters">
             <input id="newPassword" type="password" className="input-field" value={passwordForm.newPassword} onChange={updatePasswordField('newPassword')} />
           </FormField>
-          <FormField label="Confirm new password" id="confirmPassword" error={passwordErrors.confirmPassword} required>
+          <FormField label={t('profile.confirmPassword')} id="confirmPassword" error={passwordErrors.confirmPassword} required>
             <input id="confirmPassword" type="password" className="input-field" value={passwordForm.confirmPassword} onChange={updatePasswordField('confirmPassword')} />
           </FormField>
         </div>
 
         <button type="submit" disabled={isChangingPassword} className="btn-secondary">
           {isChangingPassword ? <Spinner size={18} /> : <LogOut size={18} aria-hidden="true" />}
-          {isChangingPassword ? 'Updating…' : 'Change password & sign out'}
+          {isChangingPassword ? t('common.loading') : t('profile.changePassword')}
         </button>
       </form>
     </div>

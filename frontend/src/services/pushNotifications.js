@@ -24,7 +24,14 @@ export const requestPushPermission = async () => {
   }
 
   try {
-    const reg = await navigator.serviceWorker.ready;
+    // getRegistration() resolves immediately (or to undefined) — unlike
+    // `.ready`, which never resolves if no service worker is registered
+    // (e.g. in dev mode, where the SW only registers in production builds).
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) {
+      console.info('[push] No service worker registered — skipping subscription');
+      return false;
+    }
 
     // Check if already subscribed
     let sub = await reg.pushManager.getSubscription();
@@ -64,8 +71,8 @@ export const requestPushPermission = async () => {
 export const showLocalNotification = (title, options = {}) => {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   new Notification(title, {
-    icon: '/icons/icon-192.png',
-    badge: '/icons/icon-72.png',
+    icon: '/favicon.svg',
+    badge: '/favicon.svg',
     ...options,
   });
 };
@@ -75,7 +82,12 @@ export const showLocalNotification = (title, options = {}) => {
  */
 export const unsubscribePush = async () => {
   try {
-    const reg = await navigator.serviceWorker.ready;
+    if (!('serviceWorker' in navigator)) return;
+    // getRegistration() resolves immediately (or to undefined) — unlike
+    // `.ready`, which never resolves if no service worker is registered
+    // (e.g. in dev mode), which would otherwise hang the logout flow forever.
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return;
     const sub = await reg.pushManager.getSubscription();
     if (sub) {
       await api.delete('/push/unregister', { data: { token: JSON.stringify(sub) } });

@@ -19,4 +19,7 @@ export const assignVolunteer = (id, volunteerId) =>
 
 export const getAnalytics = () => api.get('/ngo/analytics').then((r) => r.data);
 
+export const rateDeliveryVolunteer = (deliveryId, score, feedback) =>
+  api.post(`/deliveries/${deliveryId}/rate-volunteer`, { score, feedback }).then((r) => r.data);
+
 export const getHeatmap = () => api.get('/ngo/heatmap').then((r) => r.data);

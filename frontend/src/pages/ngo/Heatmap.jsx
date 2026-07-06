@@ -3,34 +3,14 @@ import { useDispatch, useSelector } from 'react-redux';
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { Flame, Soup, Building2, AlertTriangle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import 'leaflet/dist/leaflet.css';
 import { fetchNgoHeatmap } from '../../store/slices/ngoSlice';
 
 const LAYERS = [
-  {
-    key: 'donationHotspots',
-    label: 'Donation hotspots',
-    icon: Soup,
-    color: '#f97316',
-    swatch: 'bg-[#f97316]',
-    description: 'Active donations awaiting pickup — sized by estimated meals',
-  },
-  {
-    key: 'ngoCoverage',
-    label: 'NGO coverage',
-    icon: Building2,
-    color: '#0ea5e9',
-    swatch: 'bg-[#0ea5e9]',
-    description: 'Approved NGOs and their daily meal capacity',
-  },
-  {
-    key: 'demandGaps',
-    label: 'Demand gaps',
-    icon: AlertTriangle,
-    color: '#a855f7',
-    swatch: 'bg-[#a855f7]',
-    description: `Donations sitting >15 km from the nearest NGO — sized by that real distance`,
-  },
+  { key: 'donationHotspots', icon: Soup, color: '#f97316', swatch: 'bg-[#f97316]' },
+  { key: 'ngoCoverage', icon: Building2, color: '#0ea5e9', swatch: 'bg-[#0ea5e9]' },
+  { key: 'demandGaps', icon: AlertTriangle, color: '#a855f7', swatch: 'bg-[#a855f7]' },
 ];
 
 const radiusFor = (weight) => Math.min(28, Math.max(8, 6 + Math.sqrt(Math.max(weight, 1)) * 2.2));
@@ -54,6 +34,7 @@ const FitToPoints = ({ points }) => {
  * live donation or NGO record.
  */
 const Heatmap = () => {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const { heatmap, heatmapStatus } = useSelector((state) => state.ngo);
   const { user } = useSelector((state) => state.auth);
@@ -90,11 +71,11 @@ const Heatmap = () => {
     <div className="space-y-6">
       <div>
         <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-          <Flame size={14} aria-hidden="true" /> Hunger Heatmap
+          <Flame size={14} aria-hidden="true" /> {t('ngoHeatmapPage.eyebrow')}
         </p>
-        <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">Where the need is right now</h1>
+        <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">{t('ngoHeatmapPage.heading')}</h1>
         <p className="mt-2 text-sm text-secondary-500 dark:text-slate-400">
-          Every point below is a real, live record — active donations, approved NGOs and the gaps between them — plotted at their actual coordinates.
+          {t('ngoHeatmapPage.subheading')}
         </p>
       </div>
 
@@ -119,10 +100,10 @@ const Heatmap = () => {
               </span>
               <span className="min-w-0">
                 <span className="flex items-center gap-2 text-sm font-semibold text-secondary-900 dark:text-white">
-                  {layer.label}
+                  {t(`ngoHeatmapPage.layers.${layer.key}.label`)}
                   <span className="rounded-full bg-secondary-100 px-2 py-0.5 text-xs font-bold text-secondary-500 dark:bg-white/10 dark:text-slate-300">{count}</span>
                 </span>
-                <span className="block truncate text-xs text-secondary-400 dark:text-slate-500">{layer.description}</span>
+                <span className="block truncate text-xs text-secondary-400 dark:text-slate-500">{t(`ngoHeatmapPage.layers.${layer.key}.desc`)}</span>
               </span>
             </button>
           );
@@ -150,12 +131,12 @@ const Heatmap = () => {
                     pathOptions={{ color: layer.color, fillColor: layer.color, fillOpacity: 0.35, weight: 2 }}
                   >
                     <Popup>
-                      <p className="font-semibold">{layer.label}</p>
-                      {point.foodName && <p>{point.foodName}{point.category ? ` · ${point.category.replace(/_/g, ' ')}` : ''}</p>}
+                      <p className="font-semibold">{t(`ngoHeatmapPage.layers.${layer.key}.label`)}</p>
+                      {point.foodName && <p>{point.foodName}{point.category ? ` · ${t(`donation.categories.${point.category}`, point.category.replace(/_/g, ' '))}` : ''}</p>}
                       {point.name && <p>{point.name}</p>}
-                      {layer.key === 'donationHotspots' && <p>~{point.weight} meals</p>}
-                      {layer.key === 'ngoCoverage' && <p>Capacity: ~{point.weight} meals/day</p>}
-                      {layer.key === 'demandGaps' && <p>{point.nearestNgoDistanceKm} km from nearest NGO</p>}
+                      {layer.key === 'donationHotspots' && <p>{t('ngoHeatmapPage.mealsCount', { count: point.weight })}</p>}
+                      {layer.key === 'ngoCoverage' && <p>{t('ngoHeatmapPage.capacityMealsDay', { count: point.weight })}</p>}
+                      {layer.key === 'demandGaps' && <p>{t('ngoHeatmapPage.kmFromNearestNgo', { km: point.nearestNgoDistanceKm })}</p>}
                     </Popup>
                   </CircleMarker>
                 ));

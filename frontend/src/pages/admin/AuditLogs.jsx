@@ -1,36 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Search, ScrollText, ChevronLeft, ChevronRight, RefreshCw, Clock } from 'lucide-react';
-import { fetchAuditLogs } from '../../store/slices/adminSlice';
+import { Search, ScrollText, ChevronLeft, ChevronRight, RefreshCw, Clock, Radio } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { fetchAuditLogs, prependAuditLog } from '../../store/slices/adminSlice';
+import useSocket from '../../hooks/useSocket';
 
-const AUDIT_ACTIONS = [
-  { value: '', label: 'All actions' },
-  { value: 'user_updated', label: 'User Updated' },
-  { value: 'user_suspended', label: 'User Suspended' },
-  { value: 'user_activated', label: 'User Activated' },
-  { value: 'user_deleted', label: 'User Deleted' },
-  { value: 'user_role_changed', label: 'Role Changed' },
-  { value: 'ngo_approved', label: 'NGO Approved' },
-  { value: 'ngo_rejected', label: 'NGO Rejected' },
-  { value: 'ngo_verified', label: 'NGO Verified' },
-  { value: 'volunteer_assigned', label: 'Volunteer Assigned' },
-  { value: 'donation_status_changed', label: 'Donation Status Changed' },
-  { value: 'delivery_status_changed', label: 'Delivery Status Changed' },
-  { value: 'report_exported', label: 'Report Exported' },
-  { value: 'admin_login', label: 'Admin Login' },
+const AUDIT_ACTION_VALUES = [
+  '', 'user_updated', 'user_suspended', 'user_activated', 'user_deleted', 'user_role_changed',
+  'ngo_approved', 'ngo_rejected', 'ngo_verified', 'volunteer_assigned',
+  'donation_status_changed', 'delivery_status_changed', 'report_exported', 'admin_login',
 ];
 
-const ENTITY_TYPES = [
-  { value: '', label: 'All entities' },
-  { value: 'user', label: 'User' },
-  { value: 'donor', label: 'Donor' },
-  { value: 'ngo', label: 'NGO' },
-  { value: 'volunteer', label: 'Volunteer' },
-  { value: 'donation', label: 'Donation' },
-  { value: 'delivery', label: 'Delivery' },
-  { value: 'report', label: 'Report' },
-  { value: 'system', label: 'System' },
-];
+const ENTITY_TYPE_VALUES = ['', 'user', 'donor', 'ngo', 'volunteer', 'donation', 'delivery', 'report', 'system'];
 
 const ACTION_STYLES = {
   user_suspended: 'bg-warning/10 text-warning border-warning/30',
@@ -41,13 +22,13 @@ const ACTION_STYLES = {
   report_exported: 'bg-accent/10 text-accent-600 dark:text-accent-300 border-accent/30',
 };
 
-const ACTION_LABEL = Object.fromEntries(AUDIT_ACTIONS.slice(1).map((a) => [a.value, a.label]));
-
 const ActionPill = ({ action }) => {
+  const { t } = useTranslation();
   const style = ACTION_STYLES[action] || 'bg-secondary-200/60 text-secondary-500 border-secondary-300 dark:bg-white/5 dark:text-slate-400 dark:border-white/10';
+  const hasKey = AUDIT_ACTION_VALUES.includes(action);
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${style}`}>
-      {ACTION_LABEL[action] || action.replace(/_/g, ' ')}
+      {hasKey ? t(`admin.auditLogsPage.actions.${action}`) : action.replace(/_/g, ' ')}
     </span>
   );
 };
@@ -58,7 +39,9 @@ const formatDateTime = (date) =>
     : '—';
 
 const AuditLogs = () => {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
+  const socket = useSocket();
   const { auditLogs, auditLogsStatus } = useSelector((state) => state.admin);
 
   const [search, setSearch] = useState('');
@@ -66,6 +49,17 @@ const AuditLogs = () => {
   const [entityType, setEntityType] = useState('');
   const [page, setPage] = useState(1);
   const [lastSync, setLastSync] = useState(null);
+
+  // Live feed: new audit entries stream in via Socket.io while viewing the
+  // unfiltered first page — otherwise leave the current results undisturbed.
+  useEffect(() => {
+    if (!socket) return undefined;
+    const handleNew = (entry) => {
+      if (page === 1 && !search && !action && !entityType) dispatch(prependAuditLog(entry));
+    };
+    socket.on('audit:new', handleNew);
+    return () => socket.off('audit:new', handleNew);
+  }, [socket, dispatch, page, search, action, entityType]);
 
   const load = () => {
     dispatch(
@@ -100,17 +94,23 @@ const AuditLogs = () => {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-            <ScrollText size={14} aria-hidden="true" /> Audit Logs
+            <ScrollText size={14} aria-hidden="true" /> {t('admin.auditLogsPage.eyebrow')}
           </p>
-          <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">Platform activity trail</h1>
+          <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">{t('admin.auditLogsPage.heading')}</h1>
           <p className="mt-2 max-w-2xl text-sm text-secondary-500 dark:text-slate-400">
-            Every admin action — NGO approvals, account suspensions, role changes, report exports and more — is
-            recorded here with the actor, timestamp and a before/after snapshot.
+            {t('admin.auditLogsPage.subheading')}
           </p>
         </div>
-        <button type="button" onClick={load} className="btn-secondary !px-4 !py-2 text-sm">
-          <RefreshCw size={15} aria-hidden="true" /> Refresh
-        </button>
+        <div className="flex items-center gap-3">
+          {socket && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1.5 text-xs font-bold uppercase tracking-widest text-success">
+              <Radio size={12} className="animate-pulse" aria-hidden="true" /> {t('admin.auditLogsPage.live')}
+            </span>
+          )}
+          <button type="button" onClick={load} className="btn-secondary !px-4 !py-2 text-sm">
+            <RefreshCw size={15} aria-hidden="true" /> {t('common.refresh')}
+          </button>
+        </div>
       </div>
 
       <div className="glass-card flex flex-wrap items-center gap-3 p-4">
@@ -119,25 +119,25 @@ const AuditLogs = () => {
           <input
             type="text"
             className="input-field !pl-10"
-            placeholder="Search actor, entity or message…"
+            placeholder={t('admin.auditLogsPage.searchPlaceholder')}
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           />
         </div>
         <select className="input-field !w-auto" value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }}>
-          {AUDIT_ACTIONS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+          {AUDIT_ACTION_VALUES.map((v) => <option key={v} value={v}>{t(`admin.auditLogsPage.actions.${v || 'all'}`)}</option>)}
         </select>
         <select className="input-field !w-auto" value={entityType} onChange={(e) => { setEntityType(e.target.value); setPage(1); }}>
-          {ENTITY_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+          {ENTITY_TYPE_VALUES.map((v) => <option key={v} value={v}>{t(`admin.auditLogsPage.entities.${v || 'all'}`)}</option>)}
         </select>
         {(search || action || entityType) && (
           <button type="button" onClick={handleReset} className="text-sm font-semibold text-primary hover:underline">
-            Clear filters
+            {t('admin.auditLogsPage.clearFilters')}
           </button>
         )}
         {lastSync && (
           <span className="inline-flex items-center gap-1.5 text-xs text-secondary-400 dark:text-slate-500">
-            <Clock size={13} aria-hidden="true" /> Synced {lastSync.toLocaleTimeString()}
+            <Clock size={13} aria-hidden="true" /> {t('admin.auditLogsPage.synced', { time: lastSync.toLocaleTimeString() })}
           </span>
         )}
       </div>
@@ -150,18 +150,18 @@ const AuditLogs = () => {
         ) : auditLogs.items.length === 0 ? (
           <div className="grid place-items-center gap-3 px-6 py-14 text-center">
             <ScrollText size={32} className="text-secondary-300 dark:text-slate-600" aria-hidden="true" />
-            <p className="text-sm text-secondary-500 dark:text-slate-400">No audit log entries match these filters.</p>
+            <p className="text-sm text-secondary-500 dark:text-slate-400">{t('admin.auditLogsPage.noEntries')}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-sm">
               <thead className="border-b border-secondary-200/70 text-xs font-semibold uppercase tracking-wider text-secondary-400 dark:border-white/10 dark:text-slate-500">
                 <tr>
-                  <th className="px-5 py-3.5">Timestamp</th>
-                  <th className="px-5 py-3.5">Actor</th>
-                  <th className="px-5 py-3.5">Action</th>
-                  <th className="px-5 py-3.5">Entity</th>
-                  <th className="px-5 py-3.5">Message</th>
+                  <th className="px-5 py-3.5">{t('admin.auditLogsPage.colTimestamp')}</th>
+                  <th className="px-5 py-3.5">{t('admin.auditLogsPage.colActor')}</th>
+                  <th className="px-5 py-3.5">{t('admin.auditLogsPage.colAction')}</th>
+                  <th className="px-5 py-3.5">{t('admin.auditLogsPage.colEntity')}</th>
+                  <th className="px-5 py-3.5">{t('admin.auditLogsPage.colMessage')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-secondary-200/70 dark:divide-white/10">
@@ -198,7 +198,7 @@ const AuditLogs = () => {
         {pagination && pagination.totalPages > 1 && (
           <div className="flex items-center justify-between gap-4 border-t border-secondary-200/70 px-5 py-3.5 dark:border-white/10">
             <p className="text-xs text-secondary-400 dark:text-slate-500">
-              Page {pagination.page} of {pagination.totalPages} · {pagination.total} entries
+              {t('admin.auditLogsPage.pageOf', { page: pagination.page, totalPages: pagination.totalPages, total: pagination.total })}
             </p>
             <div className="flex items-center gap-2">
               <button

@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Lighthouse audit reports
+lighthouse-report.html
+.lighthouse-profile/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

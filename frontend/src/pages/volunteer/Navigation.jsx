@@ -5,6 +5,7 @@ import { io } from 'socket.io-client';
 import { MapContainer, TileLayer, Marker, CircleMarker, Polyline, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { Navigation as NavigationIcon, MapPin, Clock, Building2, Soup, Radio, Compass } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import 'leaflet/dist/leaflet.css';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
@@ -46,6 +47,7 @@ const NAVIGABLE_STAGES = ['accepted', 'picked_up', 'in_transit'];
  * `volunteer:location_update` events arrive over Socket.io — no polling needed.
  */
 const Navigation = () => {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const [searchParams, setSearchParams] = useSearchParams();
   const { dashboard, currentDelivery, currentDeliveryStatus } = useSelector((state) => state.volunteer);
@@ -107,11 +109,11 @@ const Navigation = () => {
     <div className="space-y-6">
       <div>
         <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-          <NavigationIcon size={14} aria-hidden="true" /> Live Navigation
+          <NavigationIcon size={14} aria-hidden="true" /> {t('volunteerNavigationPage.eyebrow')}
         </p>
-        <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">Where you are, where you're headed</h1>
+        <h1 className="mt-1 text-2xl font-extrabold text-secondary-900 dark:text-white sm:text-3xl">{t('volunteerNavigationPage.heading')}</h1>
         <p className="mt-2 text-sm text-secondary-500 dark:text-slate-400">
-          Real OpenStreetMap tiles via Leaflet — your live position, the donor's pickup point, the NGO drop-off, and the route between them.
+          {t('volunteerNavigationPage.subheading')}
         </p>
       </div>
 
@@ -129,7 +131,7 @@ const Navigation = () => {
               }`}
             >
               <Soup size={14} aria-hidden="true" />
-              <span className="max-w-[12rem] truncate">{d.foodItem?.foodName || 'Delivery'}</span>
+              <span className="max-w-[12rem] truncate">{d.foodItem?.foodName || t('cards.delivery')}</span>
               <span className={`h-1.5 w-1.5 rounded-full ${d._id === selectedId ? 'bg-white' : 'bg-current opacity-50'}`} aria-hidden="true" />
               <span className="text-xs opacity-80">{d.stageLabel}</span>
             </button>
@@ -141,7 +143,7 @@ const Navigation = () => {
         <div className="glass-card grid place-items-center gap-3 px-6 py-16 text-center">
           <Compass size={32} className="text-secondary-300 dark:text-slate-600" aria-hidden="true" />
           <p className="text-sm text-secondary-500 dark:text-slate-400">
-            Accept a delivery to unlock live navigation — your route, position and ETA will appear here.
+            {t('volunteerNavigationPage.acceptToUnlock')}
           </p>
         </div>
       ) : (
@@ -171,7 +173,7 @@ const Navigation = () => {
                   {donorPos && (
                     <Marker position={donorPos}>
                       <Popup>
-                        <p className="font-semibold">Donor pickup</p>
+                        <p className="font-semibold">{t('volunteerNavigationPage.donorPickup')}</p>
                         <p>{currentDelivery?.donor?.name}</p>
                         <p className="text-xs">{currentDelivery?.pickupAddress}</p>
                       </Popup>
@@ -180,7 +182,7 @@ const Navigation = () => {
                   {ngoPos && (
                     <Marker position={ngoPos}>
                       <Popup>
-                        <p className="font-semibold">NGO drop-off</p>
+                        <p className="font-semibold">{t('volunteerNavigationPage.ngoDropoff')}</p>
                         <p>{currentDelivery?.ngo?.name}</p>
                         <p className="text-xs">{currentDelivery?.dropAddress}</p>
                       </Popup>
@@ -189,8 +191,8 @@ const Navigation = () => {
                   {volunteerPos && (
                     <CircleMarker center={volunteerPos} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#16a34a', fillOpacity: 1 }}>
                       <Popup>
-                        <p className="font-semibold">You (live)</p>
-                        <p className="text-xs">Last update: {formatTime(currentDelivery?.lastLocationUpdate || lastPing)}</p>
+                        <p className="font-semibold">{t('volunteerNavigationPage.youLive')}</p>
+                        <p className="text-xs">{t('volunteerNavigationPage.lastUpdate', { time: formatTime(currentDelivery?.lastLocationUpdate || lastPing) })}</p>
                       </Popup>
                     </CircleMarker>
                   )}
@@ -202,45 +204,45 @@ const Navigation = () => {
           <div className="space-y-4">
             <div className="glass-card space-y-4 p-5">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold uppercase tracking-wide text-secondary-500 dark:text-slate-400">Trip status</h2>
+                <h2 className="text-sm font-bold uppercase tracking-wide text-secondary-500 dark:text-slate-400">{t('volunteerNavigationPage.tripStatus')}</h2>
                 {currentDelivery && <StageBadge stage={currentDelivery.stage} label={currentDelivery.stageLabel} />}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-secondary-200/70 bg-white/40 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02]">
                   <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-secondary-400 dark:text-slate-500">
-                    <NavigationIcon size={12} aria-hidden="true" /> Distance remaining
+                    <NavigationIcon size={12} aria-hidden="true" /> {t('volunteerNavigationPage.distanceRemaining')}
                   </p>
                   <p className="mt-1 text-xl font-extrabold text-secondary-900 dark:text-white">
-                    {nav?.distanceRemainingKm != null ? `${nav.distanceRemainingKm} km` : '—'}
+                    {nav?.distanceRemainingKm != null ? t('volunteerNavigationPage.kmFormat', { km: nav.distanceRemainingKm }) : '—'}
                   </p>
                 </div>
                 <div className="rounded-xl border border-secondary-200/70 bg-white/40 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02]">
                   <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-secondary-400 dark:text-slate-500">
-                    <Clock size={12} aria-hidden="true" /> ETA
+                    <Clock size={12} aria-hidden="true" /> {t('volunteerNavigationPage.eta')}
                   </p>
                   <p className="mt-1 text-xl font-extrabold text-secondary-900 dark:text-white">
-                    {nav?.etaRemainingMinutes != null ? `${nav.etaRemainingMinutes} min` : '—'}
+                    {nav?.etaRemainingMinutes != null ? t('volunteerNavigationPage.minFormat', { minutes: nav.etaRemainingMinutes }) : '—'}
                   </p>
                 </div>
               </div>
               <p className="text-xs text-secondary-400 dark:text-slate-500">
-                Heading to: <span className="font-semibold text-secondary-600 dark:text-slate-300">{nav?.nextWaypoint === 'pickup' ? 'Donor pickup point' : 'NGO drop-off point'}</span>
+                {t('volunteerNavigationPage.headingTo')} <span className="font-semibold text-secondary-600 dark:text-slate-300">{nav?.nextWaypoint === 'pickup' ? t('volunteerNavigationPage.donorPickupPoint') : t('volunteerNavigationPage.ngoDropoffPoint')}</span>
               </p>
             </div>
 
             <div className="glass-card space-y-3 p-5">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-secondary-500 dark:text-slate-400">Waypoints</h2>
+              <h2 className="text-sm font-bold uppercase tracking-wide text-secondary-500 dark:text-slate-400">{t('volunteerNavigationPage.waypoints')}</h2>
               <div className="flex items-start gap-2.5">
                 <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><MapPin size={14} aria-hidden="true" /></span>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-secondary-900 dark:text-white">{currentDelivery?.donor?.name || 'Donor'}</p>
+                  <p className="text-sm font-semibold text-secondary-900 dark:text-white">{currentDelivery?.donor?.name || t('volunteerNavigationPage.donor')}</p>
                   <p className="truncate text-xs text-secondary-500 dark:text-slate-400">{currentDelivery?.pickupAddress || '—'}</p>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
                 <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent-600 dark:text-accent-300"><Building2 size={14} aria-hidden="true" /></span>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-secondary-900 dark:text-white">{currentDelivery?.ngo?.name || 'NGO'}</p>
+                  <p className="text-sm font-semibold text-secondary-900 dark:text-white">{currentDelivery?.ngo?.name || t('volunteerNavigationPage.ngo')}</p>
                   <p className="truncate text-xs text-secondary-500 dark:text-slate-400">{currentDelivery?.dropAddress || '—'}</p>
                 </div>
               </div>
@@ -249,11 +251,11 @@ const Navigation = () => {
                   <Radio size={14} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-secondary-900 dark:text-white">Your live position</p>
+                  <p className="text-sm font-semibold text-secondary-900 dark:text-white">{t('volunteerNavigationPage.yourLivePosition')}</p>
                   <p className="truncate text-xs text-secondary-500 dark:text-slate-400">
                     {isTracking
-                      ? `Broadcasting every ~10s · last update ${formatTime(currentDelivery?.lastLocationUpdate || lastPing)}`
-                      : 'Tracking starts once you accept this delivery'}
+                      ? t('volunteerNavigationPage.broadcasting', { time: formatTime(currentDelivery?.lastLocationUpdate || lastPing) })
+                      : t('volunteerNavigationPage.trackingStarts')}
                   </p>
                 </div>
               </div>

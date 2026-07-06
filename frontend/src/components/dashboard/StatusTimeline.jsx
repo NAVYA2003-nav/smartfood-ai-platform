@@ -1,15 +1,16 @@
 import { motion } from 'framer-motion';
 import { Check, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 const FLOW = ['pending', 'ngo_assigned', 'volunteer_assigned', 'picked_up', 'in_transit', 'delivered'];
 
-const FLOW_LABELS = {
-  pending: 'Submitted',
-  ngo_assigned: 'NGO Assigned',
-  volunteer_assigned: 'Volunteer Assigned',
-  picked_up: 'Picked Up',
-  in_transit: 'In Transit',
-  delivered: 'Delivered',
+const FLOW_LABEL_KEYS = {
+  pending: 'donation.status.submitted',
+  ngo_assigned: 'donation.status.ngo_assigned',
+  volunteer_assigned: 'donation.status.volunteer_assigned',
+  picked_up: 'donation.status.picked_up',
+  in_transit: 'donation.status.in_transit',
+  delivered: 'donation.status.delivered',
 };
 
 const formatDate = (date) =>
@@ -22,6 +23,7 @@ const formatDate = (date) =>
  * Handles the `cancelled`/`expired` terminal states as a distinct halted state.
  */
 const StatusTimeline = ({ status, statusHistory = [] }) => {
+  const { t } = useTranslation();
   const isHalted = status === 'cancelled' || status === 'expired';
   const currentIndex = isHalted ? -1 : FLOW.indexOf(status);
   const historyByStatus = Object.fromEntries(statusHistory.map((h) => [h.status, h.changedAt]));
@@ -57,7 +59,7 @@ const StatusTimeline = ({ status, statusHistory = [] }) => {
             </motion.span>
             <div className="pt-1">
               <p className={`text-sm font-semibold ${isComplete ? 'text-secondary-900 dark:text-white' : 'text-secondary-400 dark:text-slate-500'}`}>
-                {FLOW_LABELS[step]}
+                {t(FLOW_LABEL_KEYS[step])}
               </p>
               {historyByStatus[step] && (
                 <p className="text-xs text-secondary-400 dark:text-slate-500">{formatDate(historyByStatus[step])}</p>
@@ -73,7 +75,7 @@ const StatusTimeline = ({ status, statusHistory = [] }) => {
             <X size={15} aria-hidden="true" />
           </span>
           <div className="pt-1">
-            <p className="text-sm font-semibold text-danger">{status === 'cancelled' ? 'Cancelled' : 'Expired'}</p>
+            <p className="text-sm font-semibold text-danger">{status === 'cancelled' ? t('donation.status.cancelled') : t('donation.status.expired')}</p>
             {historyByStatus[status] && (
               <p className="text-xs text-secondary-400 dark:text-slate-500">{formatDate(historyByStatus[status])}</p>
             )}

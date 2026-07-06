@@ -7,8 +7,13 @@ import {
   getDonationStats,
 } from '../../services/donationService';
 
-const extractErrorMessage = (error, fallback) =>
-  error?.response?.data?.message || error?.message || fallback;
+const extractErrorMessage = (error, fallback) => {
+  if (error?.code === 'ERR_NETWORK' || error?.message === 'Network Error')
+    return 'Cannot reach the server. Check your connection and try again.';
+  if (error?.code === 'ECONNABORTED' || error?.message?.includes('timeout'))
+    return 'Request timed out. The server is taking too long — please try again.';
+  return error?.response?.data?.message || error?.message || fallback;
+};
 
 export const createDonation = createAsyncThunk('donations/create', async (formData, { rejectWithValue }) => {
   try {

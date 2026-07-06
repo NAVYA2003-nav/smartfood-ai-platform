@@ -1,7 +1,10 @@
 import { motion } from 'framer-motion';
 import { Sparkles, Navigation, Building2, CheckCircle2, Eye, Map, Phone } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import Spinner from '../common/Spinner';
+import LazyImage from '../common/LazyImage';
 import ExpiryCountdown from './ExpiryCountdown';
+import { getFoodPlaceholderImage } from '../../utils/foodImages';
 
 const SCORE_TONE = (score) => {
   if (score >= 75) return 'bg-success/10 text-success border-success/30';
@@ -16,7 +19,8 @@ const SCORE_TONE = (score) => {
  * *this* NGO against *this* donation; nothing here is placeholder data.
  */
 const FoodCard = ({ card, onAccept, onViewDetails, onViewRoute, onContactDonor, accepting }) => {
-  const image = card.images?.[0]?.url;
+  const { t } = useTranslation();
+  const image = card.images?.[0]?.url || getFoodPlaceholderImage(card.category, card.foodName);
 
   return (
     <motion.div
@@ -25,13 +29,7 @@ const FoodCard = ({ card, onAccept, onViewDetails, onViewRoute, onContactDonor, 
       transition={{ duration: 0.25 }}
       className="glass-card flex flex-col gap-4 p-5 sm:flex-row sm:items-stretch"
     >
-      {image ? (
-        <img src={image} alt={card.foodName} className="h-40 w-full shrink-0 rounded-xl object-cover sm:h-auto sm:w-44" />
-      ) : (
-        <div className="grid h-40 w-full shrink-0 place-items-center rounded-xl bg-primary/5 text-primary sm:h-auto sm:w-44 dark:bg-white/5">
-          <Sparkles size={28} aria-hidden="true" />
-        </div>
-      )}
+      <LazyImage src={image} alt={card.foodName} className="h-40 w-full shrink-0 rounded-xl sm:h-auto sm:w-44" />
 
       <div className="flex flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -42,20 +40,20 @@ const FoodCard = ({ card, onAccept, onViewDetails, onViewRoute, onContactDonor, 
             </p>
           </div>
           <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${SCORE_TONE(card.priorityScore)}`}>
-            <Sparkles size={13} aria-hidden="true" /> AI score {card.priorityScore}/100
+            <Sparkles size={13} aria-hidden="true" /> {t('cards.aiScore', { score: card.priorityScore })}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <ExpiryCountdown expiryTime={card.expiryTime} risk={card.expiryRisk} />
           <span className="inline-flex items-center gap-1.5 rounded-full border border-secondary-200 px-3 py-1 text-xs font-semibold text-secondary-600 dark:border-white/10 dark:text-slate-300">
-            <Navigation size={13} aria-hidden="true" /> {card.distanceKm} km away
+            <Navigation size={13} aria-hidden="true" /> {t('cards.kmAway', { km: card.distanceKm })}
           </span>
           <span className="rounded-full border border-secondary-200 px-3 py-1 text-xs font-semibold capitalize text-secondary-600 dark:border-white/10 dark:text-slate-300">
-            {card.quantity?.value} {card.quantity?.unit} · ~{card.estimatedMeals} meals
+            {t('cards.quantityMeals', { quantity: `${card.quantity?.value} ${card.quantity?.unit}`, meals: card.estimatedMeals })}
           </span>
           <span className="rounded-full border border-secondary-200 px-3 py-1 text-xs font-semibold capitalize text-secondary-600 dark:border-white/10 dark:text-slate-300">
-            {card.category?.replace(/_/g, ' ')}
+            {card.category ? t(`donation.categories.${card.category}`, card.category.replace(/_/g, ' ')) : ''}
           </span>
         </div>
 
@@ -66,16 +64,16 @@ const FoodCard = ({ card, onAccept, onViewDetails, onViewRoute, onContactDonor, 
         <div className="mt-auto flex flex-wrap gap-2 pt-1">
           <button type="button" onClick={onAccept} disabled={accepting} className="btn-primary !px-4 !py-2.5 text-sm">
             {accepting ? <Spinner size={16} /> : <CheckCircle2 size={16} aria-hidden="true" />}
-            {accepting ? 'Accepting…' : 'Accept'}
+            {accepting ? t('cards.accepting') : t('cards.accept')}
           </button>
           <button type="button" onClick={onViewDetails} className="btn-secondary !px-4 !py-2.5 text-sm">
-            <Eye size={16} aria-hidden="true" /> View details
+            <Eye size={16} aria-hidden="true" /> {t('cards.viewDetails')}
           </button>
           <button type="button" onClick={onViewRoute} className="btn-secondary !px-4 !py-2.5 text-sm">
-            <Map size={16} aria-hidden="true" /> View route
+            <Map size={16} aria-hidden="true" /> {t('cards.viewRoute')}
           </button>
           <button type="button" onClick={onContactDonor} className="btn-secondary !px-4 !py-2.5 text-sm">
-            <Phone size={16} aria-hidden="true" /> Contact donor
+            <Phone size={16} aria-hidden="true" /> {t('cards.contactDonor')}
           </button>
         </div>
       </div>

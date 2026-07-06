@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ImagePlus, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 const MAX_FILES = 5;
 const MAX_SIZE = 5 * 1024 * 1024;
@@ -10,6 +11,7 @@ const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp'];
  * `files` = File[]; calls `onChange` with the next File[].
  */
 const ImageUploader = ({ files, onChange, error }) => {
+  const { t } = useTranslation();
   const inputRef = useRef(null);
   const previewsRef = useRef([]);
 
@@ -33,11 +35,11 @@ const ImageUploader = ({ files, onChange, error }) => {
       <div className="flex flex-wrap gap-3">
         {previews.map((src, index) => (
           <div key={src} className="group relative h-24 w-24 overflow-hidden rounded-xl border border-secondary-200 dark:border-white/10">
-            <img src={src} alt={`Donation preview ${index + 1}`} className="h-full w-full object-cover" />
+            <img src={src} alt={t('uploader.previewAlt', { index: index + 1 })} loading="lazy" decoding="async" className="h-full w-full object-cover" />
             <button
               type="button"
               onClick={() => removeAt(index)}
-              aria-label="Remove image"
+              aria-label={t('uploader.removeImage')}
               className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-secondary-900/70 text-white opacity-0 transition-opacity group-hover:opacity-100"
             >
               <X size={13} aria-hidden="true" />
@@ -53,7 +55,7 @@ const ImageUploader = ({ files, onChange, error }) => {
           >
             <span className="flex flex-col items-center gap-1 text-xs font-semibold">
               <ImagePlus size={20} aria-hidden="true" />
-              Add photo
+              {t('uploader.addPhoto')}
             </span>
           </button>
         )}
@@ -72,7 +74,7 @@ const ImageUploader = ({ files, onChange, error }) => {
       />
 
       <p className="text-xs text-secondary-400 dark:text-slate-500">
-        Up to {MAX_FILES} photos (JPEG, PNG or WEBP, max 5MB each).
+        {t('uploader.photoLimitHint', { max: MAX_FILES })}
       </p>
       {error && <p className="text-xs font-medium text-danger">{error}</p>}
     </div>

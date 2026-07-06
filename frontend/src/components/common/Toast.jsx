@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 
 /* ─── Context ─────────────────────────────────────────────────── */
 const ToastCtx = createContext(null);
@@ -48,9 +49,10 @@ const ICON_STYLES = {
 
 /* ─── Single Toast item ────────────────────────────────────────── */
 function ToastItem({ id, type, message, onDismiss }) {
+  const { t } = useTranslation();
   useEffect(() => {
-    const t = setTimeout(() => onDismiss(id), 4200);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => onDismiss(id), 4200);
+    return () => clearTimeout(timer);
   }, [id, onDismiss]);
 
   return (
@@ -68,7 +70,7 @@ function ToastItem({ id, type, message, onDismiss }) {
       <button
         onClick={() => onDismiss(id)}
         className="shrink-0 opacity-60 hover:opacity-100 transition-opacity"
-        aria-label="Dismiss"
+        aria-label={t('common.dismiss')}
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
           <path d="M6 6l12 12M18 6 6 18" />

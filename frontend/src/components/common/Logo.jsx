@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
-const Logo = ({ className = '' }) => (
+const Logo = ({ className = '' }) => {
+  const { t } = useTranslation();
+  return (
   <Link to="/" className={`group inline-flex items-center gap-2.5 ${className}`}>
     <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-primary to-accent text-white shadow-glow transition-transform duration-200 group-hover:scale-105">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -19,10 +22,11 @@ const Logo = ({ className = '' }) => (
         SmartFood<span className="text-primary">AI</span>
       </span>
       <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-secondary-400 dark:text-slate-500">
-        Feed Lives
+        {t('common.logoTagline')}
       </span>
     </span>
   </Link>
-);
+  );
+};
 
 export default Logo;

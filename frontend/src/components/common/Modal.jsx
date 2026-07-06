@@ -1,12 +1,15 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 /**
  * Lightweight centred modal — backdrop click / Escape-free, close button only,
  * to keep keyboard handling simple and predictable across the new NGO panels
  * (route preview, donor contact card, food detail) that all need the same shell.
  */
-const Modal = ({ open, onClose, title, children, maxWidthClassName = 'max-w-lg' }) => (
+const Modal = ({ open, onClose, title, children, maxWidthClassName = 'max-w-lg' }) => {
+  const { t } = useTranslation();
+  return (
   <AnimatePresence>
     {open && (
       <>
@@ -31,7 +34,7 @@ const Modal = ({ open, onClose, title, children, maxWidthClassName = 'max-w-lg' 
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close"
+                aria-label={t('common.close')}
                 className="rounded-lg p-1.5 text-secondary-400 hover:bg-secondary-100 hover:text-secondary-700 dark:text-slate-500 dark:hover:bg-white/10 dark:hover:text-slate-200"
               >
                 <X size={18} aria-hidden="true" />
@@ -43,6 +46,7 @@ const Modal = ({ open, onClose, title, children, maxWidthClassName = 'max-w-lg' 
       </>
     )}
   </AnimatePresence>
-);
+  );
+};
 
 export default Modal;

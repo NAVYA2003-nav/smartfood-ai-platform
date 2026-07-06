@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 // Volunteer-side delivery lifecycle: Assigned -> Accepted -> Picked Up -> In
 // Transit -> Delivered (+ Cancelled). Distinct from Donation's STATUS_STYLES —
 // `stage` is the additive vocabulary the volunteer controller derives
@@ -11,13 +13,19 @@ const STAGE_STYLES = {
   cancelled: 'bg-danger/10 text-danger border-danger/30',
 };
 
-const StageBadge = ({ stage, label, className = '' }) => (
-  <span
-    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${STAGE_STYLES[stage] || STAGE_STYLES.assigned} ${className}`}
-  >
-    <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
-    {label || stage}
-  </span>
-);
+// `label` (server-generated English text, e.g. STAGE_LABELS in
+// volunteerController.js) is only a fallback for an unrecognised stage —
+// translation always takes priority so the badge respects the active language.
+const StageBadge = ({ stage, label, className = '' }) => {
+  const { t } = useTranslation();
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${STAGE_STYLES[stage] || STAGE_STYLES.assigned} ${className}`}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+      {t(`volunteer.stageLabel.${stage}`, label || stage)}
+    </span>
+  );
+};
 
 export default StageBadge;

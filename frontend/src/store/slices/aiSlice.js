@@ -66,6 +66,15 @@ export const fetchRouteOptimization = createAsyncThunk('ai/fetchRoute', async (p
   }
 });
 
+export const fetchAiInsights = createAsyncThunk('ai/fetchInsights', async (_, { rejectWithValue }) => {
+  try {
+    const data = await aiService.fetchInsights();
+    return data.data;
+  } catch (err) {
+    return rejectWithValue(err.response?.data?.message || 'Failed to load AI recommendations');
+  }
+});
+
 // ── Slice ─────────────────────────────────────────────────────────────────────
 
 const initialState = {
@@ -110,6 +119,13 @@ const initialState = {
   routeModel: null,
   routeStatus: 'idle',
   routeError: null,
+
+  // Strategic AI insights/recommendations
+  insights: null,
+  insightsSource: null,
+  insightsSummary: null,
+  insightsStatus: 'idle',
+  insightsError: null,
 };
 
 const aiSlice = createSlice({
@@ -229,6 +245,20 @@ const aiSlice = createSlice({
       .addCase(fetchRouteOptimization.rejected, (state, action) => {
         state.routeStatus = 'failed';
         state.routeError = action.payload;
+      });
+
+    // ── fetchAiInsights ─────────────────────────────────────────────────────
+    builder
+      .addCase(fetchAiInsights.pending, (state) => { state.insightsStatus = 'loading'; state.insightsError = null; })
+      .addCase(fetchAiInsights.fulfilled, (state, action) => {
+        state.insightsStatus = 'succeeded';
+        state.insights = action.payload.recommendations || null;
+        state.insightsSource = action.payload.source || null;
+        state.insightsSummary = action.payload.summary || null;
+      })
+      .addCase(fetchAiInsights.rejected, (state, action) => {
+        state.insightsStatus = 'failed';
+        state.insightsError = action.payload;
       });
   },
 });

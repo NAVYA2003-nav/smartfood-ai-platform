@@ -15,3 +15,5 @@ export const fetchDeliveryEta = () => api.get('/ai/delivery-eta').then((r) => r.
 
 export const fetchRouteOptimization = (params = {}) =>
   api.get('/ai/route-optimization', { params }).then((r) => r.data);
+
+export const fetchInsights = () => api.post('/ai/insights').then((r) => r.data);

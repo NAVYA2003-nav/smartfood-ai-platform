@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, TrendingUp, TrendingDown, Minus, RefreshCw } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
+import { renderBold } from '../../utils/markdown';
 
-function generateInsights(analytics) {
+function generateInsights(analytics, t) {
   if (!analytics) return [];
 
   const insights = [];
@@ -21,19 +23,19 @@ function generateInsights(analytics) {
       insights.push({
         type: 'positive',
         icon: TrendingUp,
-        text: `Donations up **${pct}%** vs last month — strong growth momentum.`,
+        text: t('aiInsightsWidget.donationsUp', { pct }),
       });
     } else if (pct < -10) {
       insights.push({
         type: 'warning',
         icon: TrendingDown,
-        text: `Donations dropped **${Math.abs(pct)}%** vs last month — consider re-engagement campaigns.`,
+        text: t('aiInsightsWidget.donationsDown', { pct: Math.abs(pct) }),
       });
     } else {
       insights.push({
         type: 'neutral',
         icon: Minus,
-        text: `Donation volume is stable (${pct >= 0 ? '+' : ''}${pct}% vs last month).`,
+        text: t('aiInsightsWidget.donationsStable', { sign: pct >= 0 ? '+' : '', pct }),
       });
     }
   }
@@ -43,11 +45,11 @@ function generateInsights(analytics) {
   const total = summary.totalDonations || 1;
   const rate = Math.round((delivered / total) * 100);
   if (rate >= 80) {
-    insights.push({ type: 'positive', icon: TrendingUp, text: `**${rate}%** delivery completion rate — excellent operational efficiency.` });
+    insights.push({ type: 'positive', icon: TrendingUp, text: t('aiInsightsWidget.completionExcellent', { rate }) });
   } else if (rate >= 60) {
-    insights.push({ type: 'neutral', icon: Minus, text: `**${rate}%** delivery completion rate — room to improve volunteer coverage.` });
+    insights.push({ type: 'neutral', icon: Minus, text: t('aiInsightsWidget.completionOk', { rate }) });
   } else {
-    insights.push({ type: 'warning', icon: TrendingDown, text: `**${rate}%** completion rate — investigate delivery bottlenecks and NGO capacity.` });
+    insights.push({ type: 'warning', icon: TrendingDown, text: t('aiInsightsWidget.completionLow', { rate }) });
   }
 
   // NGO utilisation
@@ -57,15 +59,15 @@ function generateInsights(analytics) {
   insights.push({
     type: ngoUtil >= 70 ? 'positive' : 'neutral',
     icon: ngoUtil >= 70 ? TrendingUp : Minus,
-    text: `**${ngoUtil}%** of approved NGOs are active this period (${activeNGOs} of ${totalNGOs}).`,
+    text: t('aiInsightsWidget.ngoUtilisation', { pct: ngoUtil, active: activeNGOs, total: totalNGOs }),
   });
 
   // Pending donations alert
   const pending = summary.pendingDonations || 0;
   if (pending > 10) {
-    insights.push({ type: 'warning', icon: TrendingDown, text: `**${pending} donations** waiting for NGO match — consider expanding NGO network or lowering match radius.` });
+    insights.push({ type: 'warning', icon: TrendingDown, text: t('aiInsightsWidget.pendingHigh', { count: pending }) });
   } else if (pending > 0) {
-    insights.push({ type: 'neutral', icon: Minus, text: `${pending} donations pending match — within normal range.` });
+    insights.push({ type: 'neutral', icon: Minus, text: t('aiInsightsWidget.pendingNormal', { count: pending }) });
   }
 
   return insights.slice(0, 4);
@@ -77,22 +79,17 @@ const TYPE_STYLES = {
   neutral: 'border-secondary-200/60 bg-white/40 text-secondary-400 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400',
 };
 
-function renderBold(text) {
-  return text.split(/(\*\*[^*]+\*\*)/).map((part, i) =>
-    part.startsWith('**') ? <strong key={i} className="font-bold">{part.slice(2, -2)}</strong> : part
-  );
-}
-
 export default function AIInsightsWidget({ analytics }) {
+  const { t } = useTranslation();
   const [insights, setInsights] = useState([]);
   const [geminiInsight, setGeminiInsight] = useState(null);
   const [loading, setLoading] = useState(false);
   const [lastFetched, setLastFetched] = useState(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => setInsights(generateInsights(analytics)), 0);
+    const timer = setTimeout(() => setInsights(generateInsights(analytics, t)), 0);
     return () => clearTimeout(timer);
-  }, [analytics]);
+  }, [analytics, t]);
 
   const fetchGeminiInsight = async () => {
     setLoading(true);
@@ -113,7 +110,7 @@ export default function AIInsightsWidget({ analytics }) {
     <div className="glass-card p-5">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="inline-flex items-center gap-2 text-base font-bold text-secondary-900 dark:text-white">
-          <Sparkles size={16} className="text-primary" aria-hidden="true" /> AI Insights
+          <Sparkles size={16} className="text-primary" aria-hidden="true" /> {t('aiInsightsWidget.title')}
         </h2>
         <button
           onClick={fetchGeminiInsight}
@@ -121,7 +118,7 @@ export default function AIInsightsWidget({ analytics }) {
           className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/20 disabled:opacity-50 transition-colors"
         >
           <RefreshCw size={11} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
-          {loading ? 'Asking AI…' : 'Ask AI'}
+          {loading ? t('aiInsightsWidget.askingAi') : t('aiInsightsWidget.askAi')}
         </button>
       </div>
 
@@ -150,7 +147,7 @@ export default function AIInsightsWidget({ analytics }) {
             className="mt-3 rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-3"
           >
             <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-primary">
-              Gemini AI · {lastFetched?.toLocaleTimeString()}
+              {t('aiInsightsWidget.geminiAiAt', { time: lastFetched?.toLocaleTimeString() })}
             </p>
             <p className="text-sm leading-snug text-secondary-800 dark:text-slate-100">{geminiInsight}</p>
           </motion.div>
@@ -159,7 +156,7 @@ export default function AIInsightsWidget({ analytics }) {
 
       {!analytics && (
         <p className="py-4 text-center text-sm text-secondary-400 dark:text-slate-500">
-          Loading analytics…
+          {t('aiInsightsWidget.loadingAnalytics')}
         </p>
       )}
     </div>

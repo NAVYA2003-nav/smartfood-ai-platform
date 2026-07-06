@@ -11,7 +11,9 @@ import {
   updateProfile as updateProfileRequest,
   changePassword as changePasswordRequest,
 } from '../../services/authService';
-import { setStoredAccessToken } from '../../services/api';
+import { setStoredAccessToken, cancelPendingRequests } from '../../services/api';
+import { unsubscribePush } from '../../services/pushNotifications';
+import { disconnectActiveSocket } from '../../contexts/socketCtx';
 
 const extractErrorMessage = (error, fallback) => {
   if (error?.code === 'ERR_NETWORK' || error?.message === 'Network Error')
@@ -43,14 +45,21 @@ export const login = createAsyncThunk('auth/login', async (payload, { rejectWith
   }
 });
 
+// Logout must never make the user wait on a network round trip: everything
+// that determines "am I logged out" happens synchronously (before the first
+// await, i.e. inside this same dispatch() call), so callers can navigate
+// away immediately without awaiting the thunk. The server-side session
+// revocation and push unsubscribe are best-effort cleanup that continue
+// in the background — their outcome no longer matters to the UI, so
+// failures are swallowed instead of retried or surfaced.
 export const logout = createAsyncThunk('auth/logout', async () => {
-  try {
-    await logoutUser();
-  } catch {
-    // Even if the server call fails, clear the local session
-  } finally {
-    setStoredAccessToken(null);
-  }
+  cancelPendingRequests();
+  setStoredAccessToken(null);
+  disconnectActiveSocket();
+
+  logoutUser().catch(() => {});
+  unsubscribePush().catch(() => {});
+
   return true;
 });
 
@@ -184,10 +193,18 @@ const authSlice = createSlice({
       })
 
       // ---- logout ----
-      .addCase(logout.fulfilled, (state) => {
+      // Cleared on `pending` (dispatched synchronously by redux-toolkit the
+      // instant `dispatch(logout())` runs) rather than `fulfilled`, so
+      // `state.auth.user` is already null — and ProtectedRoute/route guards
+      // already reflect the logged-out state — before the calling component's
+      // next line of code (its `navigate()` call) executes.
+      .addCase(logout.pending, (state) => {
         state.user = null;
         state.status = 'idle';
         state.actionStatus = { ...initialState.actionStatus };
+        state.error = null;
+        state.actionMessage = null;
+        state.actionError = null;
       })
 
       // ---- loadCurrentUser (session bootstrap) ----

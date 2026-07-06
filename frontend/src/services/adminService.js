@@ -10,6 +10,7 @@ export const updateUser = (id, payload) => api.put(`/admin/users/${id}`, payload
 export const suspendUser = (id, reason) => api.patch(`/admin/users/${id}/suspend`, { reason }).then((r) => r.data);
 export const activateUser = (id) => api.patch(`/admin/users/${id}/activate`).then((r) => r.data);
 export const changeUserRole = (id, role) => api.patch(`/admin/users/${id}/role`, { role }).then((r) => r.data);
+export const updateUserStatus = (id, status, reason) => api.patch(`/admin/users/${id}/status`, { status, reason }).then((r) => r.data);
 export const deleteUser = (id) => api.delete(`/admin/users/${id}`).then((r) => r.data);
 
 // --- NGO Management ---
@@ -26,9 +27,14 @@ export const trackVolunteer = (id) => api.get(`/admin/volunteers/${id}/track`).t
 // --- Donation & Delivery Monitoring ---
 export const listDonationsMonitor = (params = {}) => api.get('/admin/donations', { params }).then((r) => r.data);
 export const listDeliveriesMonitor = (params = {}) => api.get('/admin/deliveries', { params }).then((r) => r.data);
+export const updateDonationStatus = (id, status, note) => api.patch(`/admin/donations/${id}/status`, { status, note }).then((r) => r.data);
+export const updateDeliveryStatus = (id, status, note) => api.patch(`/admin/deliveries/${id}/status`, { status, note }).then((r) => r.data);
 
 // --- Live Map ---
 export const getLiveMap = () => api.get('/admin/live-map').then((r) => r.data);
+
+// --- Command Center: live presence ---
+export const getPresence = () => api.get('/admin/presence').then((r) => r.data);
 
 // --- AI Analytics ---
 export const getAnalytics = () => api.get('/admin/analytics').then((r) => r.data);
@@ -39,14 +45,28 @@ export const listAuditLogs = (params = {}) => api.get('/admin/audit-logs', { par
 // --- System Health ---
 export const getSystemHealth = () => api.get('/admin/system-health').then((r) => r.data);
 
-// --- Reports — triggers a browser download of the generated CSV/PDF ---
-export const exportReport = async (type, format) => {
+// --- Error Logs ---
+export const listErrorLogs = (params = {}) => api.get('/admin/error-logs', { params }).then((r) => r.data);
+export const getErrorLogsSummary = () => api.get('/admin/error-logs/summary').then((r) => r.data);
+
+// --- Reports — triggers a browser download of CSV / PDF / Excel ---
+const MIME_TYPES = {
+  csv:   'text/csv',
+  pdf:   'application/pdf',
+  excel: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  xlsx:  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+const FILE_EXTS = { csv: 'csv', pdf: 'pdf', excel: 'xlsx', xlsx: 'xlsx' };
+
+export const exportReport = async (type, format, mimeOverride, extOverride) => {
+  const mime = mimeOverride || MIME_TYPES[format] || 'application/octet-stream';
+  const ext  = extOverride  || FILE_EXTS[format]  || format;
   const response = await api.get('/admin/reports/export', { params: { type, format }, responseType: 'blob' });
-  const blob = new Blob([response.data], { type: format === 'csv' ? 'text/csv' : 'application/pdf' });
+  const blob = new Blob([response.data], { type: mime });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${type}-report-${new Date().toISOString().slice(0, 10)}.${format}`;
+  link.download = `${type}-report-${new Date().toISOString().slice(0, 10)}.${ext}`;
   document.body.appendChild(link);
   link.click();
   link.remove();

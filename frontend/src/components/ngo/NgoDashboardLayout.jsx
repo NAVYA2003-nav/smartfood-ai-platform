@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { AnimatePresence, motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import {
   LayoutDashboard,
   Soup,
@@ -14,22 +15,27 @@ import {
   Menu,
   X,
   LogOut,
+  Award,
+  ScanLine,
 } from 'lucide-react';
 import Logo from '../common/Logo';
 import ThemeToggle from '../common/ThemeToggle';
+import LanguageSwitcher from '../common/LanguageSwitcher';
 import PageTransition from '../common/PageTransition';
 import { logout } from '../../store/slices/authSlice';
 import { fetchNotifications } from '../../store/slices/notificationSlice';
 
 const NAV_ITEMS = [
-  { to: '/ngo/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/ngo/available-food', label: 'Available Food', icon: Soup },
-  { to: '/ngo/requests', label: 'Requests', icon: ClipboardList },
-  { to: '/ngo/volunteers', label: 'Volunteers', icon: Users },
-  { to: '/ngo/analytics', label: 'Analytics', icon: BarChart3 },
-  { to: '/ngo/heatmap', label: 'Hunger Heatmap', icon: Flame },
-  { to: '/ngo/notifications', label: 'Notifications', icon: Bell, badgeKey: 'unreadCount' },
-  { to: '/ngo/profile', label: 'Profile', icon: UserCircle },
+  { to: '/ngo/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard, end: true },
+  { to: '/ngo/available-food', labelKey: 'ngo.availableFood', icon: Soup },
+  { to: '/ngo/requests', labelKey: 'ngo.myRequests', icon: ClipboardList },
+  { to: '/ngo/volunteers', labelKey: 'ngo.volunteers', icon: Users },
+  { to: '/ngo/analytics', labelKey: 'ngo.analytics', icon: BarChart3 },
+  { to: '/ngo/heatmap', labelKey: 'ngo.heatmap', icon: Flame },
+  { to: '/ngo/scan', labelKey: 'volunteer.scanQr', icon: ScanLine },
+  { to: '/ngo/notifications', labelKey: 'ngo.notifications', icon: Bell, badgeKey: 'unreadCount' },
+  { to: '/ngo/certificates', labelKey: 'nav.certificates', icon: Award },
+  { to: '/ngo/profile', labelKey: 'ngo.profile', icon: UserCircle },
 ];
 
 const navLinkClasses = ({ isActive }) =>
@@ -39,23 +45,27 @@ const navLinkClasses = ({ isActive }) =>
       : 'text-secondary-600 hover:bg-primary/10 hover:text-primary dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-accent-300'
   }`;
 
-const SidebarContent = ({ unreadCount, onNavigate }) => (
-  <nav className="space-y-1.5">
-    {NAV_ITEMS.map(({ to, label, icon: Icon, end, badgeKey }) => (
-      <NavLink key={to} to={to} end={end} className={navLinkClasses} onClick={onNavigate}>
-        <Icon size={19} aria-hidden="true" />
-        <span>{label}</span>
-        {badgeKey === 'unreadCount' && unreadCount > 0 && (
-          <span className="ml-auto inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-danger px-1.5 text-[11px] font-bold text-white">
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </span>
-        )}
-      </NavLink>
-    ))}
-  </nav>
-);
+const SidebarContent = ({ unreadCount, onNavigate }) => {
+  const { t } = useTranslation();
+  return (
+    <nav className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
+      {NAV_ITEMS.map(({ to, labelKey, icon: Icon, end, badgeKey }) => (
+        <NavLink key={to} to={to} end={end} className={navLinkClasses} onClick={onNavigate}>
+          <Icon size={19} aria-hidden="true" />
+          <span>{t(labelKey)}</span>
+          {badgeKey === 'unreadCount' && unreadCount > 0 && (
+            <span className="ml-auto inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-danger px-1.5 text-[11px] font-bold text-white">
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          )}
+        </NavLink>
+      ))}
+    </nav>
+  );
+};
 
 const NgoDashboardLayout = () => {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
@@ -63,11 +73,13 @@ const NgoDashboardLayout = () => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => {
-    dispatch(fetchNotifications({ page: 1, limit: 1 }));
+    dispatch(fetchNotifications({ page: 1, limit: 1, countOnly: true }));
   }, [dispatch]);
 
-  const handleLogout = async () => {
-    await dispatch(logout());
+  const handleLogout = () => {
+    // Not awaited: auth state clears synchronously inside the thunk, and
+    // navigation must not wait on the server logout call / push unsubscribe.
+    dispatch(logout());
     navigate('/login', { replace: true });
   };
 
@@ -77,10 +89,10 @@ const NgoDashboardLayout = () => {
     <div className="min-h-screen bg-surface-light dark:bg-surface-dark">
       <div className="mx-auto flex max-w-[1600px]">
         {/* Desktop sidebar */}
-        <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col gap-8 border-r border-secondary-200/70 bg-white/60 px-6 py-8 backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.03] lg:flex">
+        <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col gap-8 overflow-hidden border-r border-secondary-200/70 bg-white/60 px-6 py-8 backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.03] lg:flex">
           <Logo />
           <SidebarContent unreadCount={unreadCount} />
-          <div className="mt-auto space-y-3">
+          <div className="mt-auto shrink-0 space-y-3">
             <div className="glass-card flex items-center gap-3 px-4 py-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-accent text-sm font-bold text-white">
                 {orgName?.charAt(0)?.toUpperCase() || 'N'}
@@ -92,7 +104,7 @@ const NgoDashboardLayout = () => {
             </div>
             <button type="button" onClick={handleLogout} className="btn-secondary w-full justify-center">
               <LogOut size={16} aria-hidden="true" />
-              Log out
+              {t('nav.logout')}
             </button>
           </div>
         </aside>
@@ -117,14 +129,14 @@ const NgoDashboardLayout = () => {
               >
                 <div className="flex items-center justify-between">
                   <Logo />
-                  <button type="button" onClick={() => setMobileNavOpen(false)} aria-label="Close menu" className="rounded-lg p-2 text-secondary-500 hover:bg-secondary-100 dark:text-slate-400 dark:hover:bg-white/10">
+                  <button type="button" onClick={() => setMobileNavOpen(false)} aria-label={t('common.close')} className="rounded-lg p-2 text-secondary-500 hover:bg-secondary-100 dark:text-slate-400 dark:hover:bg-white/10">
                     <X size={20} aria-hidden="true" />
                   </button>
                 </div>
                 <SidebarContent unreadCount={unreadCount} onNavigate={() => setMobileNavOpen(false)} />
-                <button type="button" onClick={handleLogout} className="btn-secondary mt-auto w-full justify-center">
+                <button type="button" onClick={handleLogout} className="btn-secondary mt-auto shrink-0 w-full justify-center">
                   <LogOut size={16} aria-hidden="true" />
-                  Log out
+                  {t('nav.logout')}
                 </button>
               </motion.aside>
             </>
@@ -137,16 +149,17 @@ const NgoDashboardLayout = () => {
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              aria-label="Open menu"
+              aria-label={t('common.menu')}
               className="grid h-10 w-10 place-items-center rounded-xl border border-secondary-200 text-secondary-600 hover:border-primary hover:text-primary dark:border-white/10 dark:text-slate-300 lg:hidden"
             >
               <Menu size={20} aria-hidden="true" />
             </button>
             <div className="hidden sm:block">
-              <p className="text-sm text-secondary-400 dark:text-slate-500">Welcome back,</p>
-              <p className="truncate text-lg font-bold text-secondary-900 dark:text-white">{orgName || 'NGO'} 🤝</p>
+              <p className="text-sm text-secondary-400 dark:text-slate-500">{t('dashboard.welcome')},</p>
+              <p className="truncate text-lg font-bold text-secondary-900 dark:text-white">{orgName || t('auth.ngo')} 🤝</p>
             </div>
             <div className="ml-auto flex items-center gap-3">
+              <LanguageSwitcher />
               <ThemeToggle />
             </div>
           </header>

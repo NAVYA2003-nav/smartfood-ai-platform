@@ -1,8 +1,11 @@
 import { Phone, Mail, Building2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import Modal from '../common/Modal';
 
-const ContactDonorModal = ({ open, onClose, donor, foodName }) => (
-  <Modal open={open} onClose={onClose} title="Contact donor" maxWidthClassName="max-w-md">
+const ContactDonorModal = ({ open, onClose, donor, foodName }) => {
+  const { t } = useTranslation();
+  return (
+  <Modal open={open} onClose={onClose} title={t('cards.contactDonorTitle')} maxWidthClassName="max-w-md">
     {donor ? (
       <div className="space-y-4">
         <div className="flex items-center gap-3">
@@ -21,7 +24,7 @@ const ContactDonorModal = ({ open, onClose, donor, foodName }) => (
 
         {foodName && (
           <p className="rounded-xl bg-primary/5 px-4 py-2.5 text-sm text-secondary-600 dark:bg-white/5 dark:text-slate-300">
-            Regarding: <span className="font-semibold text-secondary-900 dark:text-white">{foodName}</span>
+            {t('cards.regardingLabel')} <span className="font-semibold text-secondary-900 dark:text-white">{foodName}</span>
           </p>
         )}
 
@@ -34,7 +37,7 @@ const ContactDonorModal = ({ open, onClose, donor, foodName }) => (
               <Phone size={17} aria-hidden="true" /> {donor.phone}
             </a>
           ) : (
-            <p className="text-sm text-secondary-400 dark:text-slate-500">No phone number on file.</p>
+            <p className="text-sm text-secondary-400 dark:text-slate-500">{t('cards.noPhone')}</p>
           )}
           {donor.email && (
             <a
@@ -47,9 +50,10 @@ const ContactDonorModal = ({ open, onClose, donor, foodName }) => (
         </div>
       </div>
     ) : (
-      <p className="text-sm text-secondary-500 dark:text-slate-400">Donor details unavailable.</p>
+      <p className="text-sm text-secondary-500 dark:text-slate-400">{t('cards.donorUnavailable')}</p>
     )}
   </Modal>
-);
+  );
+};
 
 export default ContactDonorModal;

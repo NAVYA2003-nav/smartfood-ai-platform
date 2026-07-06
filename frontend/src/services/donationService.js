@@ -1,7 +1,10 @@
 import api from './api';
 
 export const createDonation = (formData) =>
-  api.post('/donations', formData, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data);
+  api.post('/donations', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 45000,
+  }).then((r) => r.data);
 
 export const listMyDonations = (params = {}) => api.get('/donations', { params }).then((r) => r.data);
 

@@ -1,6 +1,7 @@
 import { MapContainer, TileLayer, Marker, Polyline, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { Navigation } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import 'leaflet/dist/leaflet.css';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
@@ -27,14 +28,15 @@ const FitToRoute = ({ pickup, dropoff }) => {
  * already computed for this donation — never a placeholder map or number.
  */
 const RouteMapModal = ({ open, onClose, pickupLocation, ngoLocation, distanceKm, foodName }) => {
+  const { t } = useTranslation();
   const hasBothPoints =
     Array.isArray(pickupLocation?.coordinates) && Array.isArray(ngoLocation?.coordinates);
 
   if (!hasBothPoints) {
     return (
-      <Modal open={open} onClose={onClose} title="Pickup route" maxWidthClassName="max-w-2xl">
+      <Modal open={open} onClose={onClose} title={t('cards.pickupRouteTitle')} maxWidthClassName="max-w-2xl">
         <p className="text-sm text-secondary-500 dark:text-slate-400">
-          Route preview needs both your NGO location and the donor's pickup point set.
+          {t('cards.routeNeedsPoints')}
         </p>
       </Modal>
     );
@@ -44,12 +46,12 @@ const RouteMapModal = ({ open, onClose, pickupLocation, ngoLocation, distanceKm,
   const dropoff = [ngoLocation.coordinates[1], ngoLocation.coordinates[0]];
 
   return (
-    <Modal open={open} onClose={onClose} title="Pickup route" maxWidthClassName="max-w-2xl">
+    <Modal open={open} onClose={onClose} title={t('cards.pickupRouteTitle')} maxWidthClassName="max-w-2xl">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-primary/5 px-4 py-3 dark:bg-white/5">
           <p className="min-w-0 truncate text-sm font-semibold text-secondary-900 dark:text-white">{foodName}</p>
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-bold text-white">
-            <Navigation size={13} aria-hidden="true" /> {distanceKm} km · real geodesic distance
+            <Navigation size={13} aria-hidden="true" /> {t('cards.realGeodesicDistance', { km: distanceKm })}
           </span>
         </div>
 
@@ -60,10 +62,10 @@ const RouteMapModal = ({ open, onClose, pickupLocation, ngoLocation, distanceKm,
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
             <Marker position={pickup}>
-              <Popup>Pickup point — {pickupLocation.address || foodName}</Popup>
+              <Popup>{t('cards.pickupPointPopup', { label: pickupLocation.address || foodName })}</Popup>
             </Marker>
             <Marker position={dropoff}>
-              <Popup>Your NGO — {ngoLocation.address || 'drop-off'}</Popup>
+              <Popup>{t('cards.yourNgoPopup', { label: ngoLocation.address || t('cards.dropoff') })}</Popup>
             </Marker>
             <Polyline positions={[pickup, dropoff]} pathOptions={{ color: '#16a34a', weight: 3, dashArray: '6 8' }} />
             <FitToRoute pickup={pickup} dropoff={dropoff} />
@@ -71,7 +73,7 @@ const RouteMapModal = ({ open, onClose, pickupLocation, ngoLocation, distanceKm,
         </div>
 
         <p className="text-xs text-secondary-400 dark:text-slate-500">
-          Pickup: {pickupLocation.address || '—'} · Drop-off: {ngoLocation.address || '—'}
+          {t('cards.pickupDropoffLine', { pickup: pickupLocation.address || '—', dropoff: ngoLocation.address || '—' })}
         </p>
       </div>
     </Modal>

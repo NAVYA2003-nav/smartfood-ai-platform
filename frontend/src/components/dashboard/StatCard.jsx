@@ -8,7 +8,7 @@ const TONES = {
   warning: 'from-warning to-amber-600',
 };
 
-const StatCard = ({ label, value, suffix = '', icon: Icon, tone = 'primary', hint }) => (
+const StatCard = ({ label, value, prefix = '', suffix = '', icon: Icon, tone = 'primary', hint }) => (
   <motion.div
     initial={{ opacity: 0, y: 12 }}
     animate={{ opacity: 1, y: 0 }}
@@ -21,7 +21,7 @@ const StatCard = ({ label, value, suffix = '', icon: Icon, tone = 'primary', hin
     <div className="min-w-0">
       <p className="text-sm font-medium text-secondary-500 dark:text-slate-400">{label}</p>
       <p className="text-2xl font-extrabold tracking-tight text-secondary-900 dark:text-white">
-        <AnimatedCounter value={Number(value) || 0} suffix={suffix} />
+        <AnimatedCounter value={Number(value) || 0} prefix={prefix} suffix={suffix} />
       </p>
       {hint && <p className="mt-0.5 text-xs text-secondary-400 dark:text-slate-500">{hint}</p>}
     </div>

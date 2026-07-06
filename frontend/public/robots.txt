@@ -3,6 +3,8 @@ Allow: /
 Allow: /login
 Allow: /register
 Allow: /forgot-password
+Allow: /impact
+Allow: /donate-money
 
 # Private dashboard routes — do not index
 Disallow: /donor/
