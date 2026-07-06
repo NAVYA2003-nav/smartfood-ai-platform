@@ -55,6 +55,23 @@ const scoreItem = (donation) => {
   const rawScore = baseRiskFromHours(hoursToExpiry) * multiplier + unassignedPenalty;
   const wasteRiskScore = Math.round(clamp(rawScore, 0, 100));
 
+  // Confidence: higher when expiry is known and category is standard
+  const hasExpiry = !!donation.expiryTime;
+  const isKnownCategory = donation.category && donation.category !== 'other';
+  const isPreciseUnit = donation.quantity?.unit === 'kg';
+  let confidenceScore = 0.75;
+  if (hasExpiry) confidenceScore += 0.10;
+  if (isKnownCategory) confidenceScore += 0.05;
+  if (!isPreciseUnit) confidenceScore -= 0.05;
+  confidenceScore = Math.round(clamp(confidenceScore, 0.5, 0.95) * 100) / 100;
+
+  // Risk tier for UI display
+  let riskTier, riskEmoji;
+  if (wasteRiskScore >= 85) { riskTier = 'critical'; riskEmoji = '🔴'; }
+  else if (wasteRiskScore >= 65) { riskTier = 'high'; riskEmoji = '🟠'; }
+  else if (wasteRiskScore >= 45) { riskTier = 'medium'; riskEmoji = '🟡'; }
+  else { riskTier = 'safe'; riskEmoji = '🟢'; }
+
   let recommendation = null;
   if (wasteRiskScore >= 85) recommendation = 'priority_delivery';
   else if (wasteRiskScore >= 65) recommendation = 'immediate_assignment';
@@ -70,7 +87,10 @@ const scoreItem = (donation) => {
     status: donation.status,
     donorName: donation.donor?.name || '—',
     wasteRiskScore,
+    riskTier,
+    riskEmoji,
     recommendation,
+    confidenceScore,
   };
 };
 

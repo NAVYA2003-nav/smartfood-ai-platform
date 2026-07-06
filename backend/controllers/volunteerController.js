@@ -6,6 +6,7 @@ const User = require('../models/User');
 const Notification = require('../models/Notification');
 const { ApiError } = require('../middleware/errorHandler');
 const { distanceKmBetween, scoreExpiryUrgency, expiryRiskLabel } = require('../services/recommendationService');
+const { checkAndAwardBadges } = require('./rewardsController');
 
 const PAGE_SIZE = 10;
 const ACTIVE_STATUSES = ['assigned', 'picked_up', 'on_the_way'];
@@ -299,6 +300,8 @@ const acceptDelivery = asyncHandler(async (req, res) => {
     type: 'status_update',
     title: 'Volunteer accepted the delivery',
     message: `${req.user.name} accepted the delivery for "${donation?.foodName || 'your request'}".`,
+    templateKey: donation?.foodName ? 'volunteerAcceptedDelivery' : 'volunteerAcceptedDeliveryGeneric',
+    data: donation?.foodName ? { name: req.user.name, foodName: donation.foodName } : { name: req.user.name },
     relatedDonation: delivery.donation,
     relatedDelivery: delivery._id,
     priority: 'normal',
@@ -344,8 +347,57 @@ const updateDeliveryStatus = asyncHandler(async (req, res) => {
   }
 
   if (status === 'delivered') {
+    // Base reward: 50 pts; bonus 25 pts if delivered quickly (within 3h of assignment)
+    const assignedAt = delivery.timestamps_?.assignedAt;
+    const deliveredAt = delivery.timestamps_?.deliveredAt || new Date();
+    const elapsedMs = assignedAt ? deliveredAt - assignedAt : Infinity;
+    const isOnTime = elapsedMs <= 3 * 60 * 60 * 1000; // 3 hours
+    const pointsEarned = 50 + (isOnTime ? 25 : 0);
+
     await User.findByIdAndUpdate(req.user._id, {
-      $inc: { 'volunteerProfile.completedDeliveries': 1, 'volunteerProfile.rewardsPoints': 10, 'volunteerProfile.score': 5 },
+      $inc: {
+        'volunteerProfile.completedDeliveries': 1,
+        'volunteerProfile.rewardsPoints': pointsEarned,
+        'volunteerProfile.score': 5,
+      },
+    });
+
+    const io = req.app.get('io');
+
+    // Check and award any newly unlocked badges
+    const newBadges = await checkAndAwardBadges(req.user._id, 'volunteer', io).catch(() => []);
+
+    // Emit reward:earned socket event to the volunteer's personal room
+    if (io) {
+      const message = isOnTime
+        ? `Delivery completed on time! +${pointsEarned} points 🎉`
+        : `Delivery completed! +${pointsEarned} points`;
+      io.to(String(req.user._id)).emit('reward:earned', {
+        type: 'points',
+        points: pointsEarned,
+        message,
+        newBadges: newBadges.map((b) => ({ name: b.name, tier: b.tier, icon: b.icon })),
+      });
+
+      // A completed delivery moves meals-saved/environmental-impact counters
+      // and every leaderboard (donor/NGO/volunteer) — broadcast globally
+      // rather than only to the rooms above, so live counters refresh app-wide.
+      io.emit('stats:update', { reason: 'delivery:delivered' });
+      io.emit('leaderboard:update', { reason: 'delivery:delivered' });
+    }
+
+    // Create reward notification for the volunteer
+    await Notification.create({
+      recipient: req.user._id,
+      type: 'system',
+      title: `+${pointsEarned} reward points earned`,
+      message: isOnTime
+        ? `Great job! You completed the delivery on time and earned ${pointsEarned} points (50 base + 25 on-time bonus).`
+        : `You completed the delivery and earned ${pointsEarned} reward points. Keep it up!`,
+      templateKey: isOnTime ? 'rewardPointsOnTime' : 'rewardPointsEarned',
+      data: { points: pointsEarned },
+      relatedDelivery: delivery._id,
+      priority: 'normal',
     });
   }
 
@@ -387,12 +439,12 @@ const updateDeliveryStatus = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    message: `Delivery marked as ${STAGE_LABELS[status]}`,
+    message: `Delivery marked as ${STAGE_LABELS[deriveStage(delivery)] || STAGE_LABELS[status] || status}`,
     data: { delivery, donation },
   });
 });
 
-// @desc   Paginated delivery history (delivered/cancelled) with ratings
+// @desc   Paginated delivery history (delivered/cancelled) with ratings, date range
 // @route  GET /api/volunteer/history
 const getHistory = asyncHandler(async (req, res) => {
   const volunteer = req.user;
@@ -401,6 +453,16 @@ const getHistory = asyncHandler(async (req, res) => {
 
   const query = { volunteer: volunteer._id, status: { $in: ['delivered', 'cancelled'] } };
   if (req.query.status && ['delivered', 'cancelled'].includes(req.query.status)) query.status = req.query.status;
+
+  if (req.query.dateFrom || req.query.dateTo) {
+    query.updatedAt = {};
+    if (req.query.dateFrom) query.updatedAt.$gte = new Date(req.query.dateFrom);
+    if (req.query.dateTo) {
+      const to = new Date(req.query.dateTo);
+      to.setHours(23, 59, 59, 999);
+      query.updatedAt.$lte = to;
+    }
+  }
 
   const [deliveries, total] = await Promise.all([
     Delivery.find(query)

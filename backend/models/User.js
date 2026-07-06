@@ -18,6 +18,10 @@ const pointSchema = new mongoose.Schema(
       },
     },
     address: { type: String, trim: true, default: '' },
+    city: { type: String, trim: true, default: '' },
+    state: { type: String, trim: true, default: '' },
+    pincode: { type: String, trim: true, default: '' },
+    country: { type: String, trim: true, default: '' },
   },
   { _id: false }
 );
@@ -82,12 +86,18 @@ const userSchema = new mongoose.Schema(
       foodReceived: { type: Number, default: 0 },
       mealsDistributed: { type: Number, default: 0 },
       rating: { type: Number, default: 0, min: 0, max: 5 },
+      isVerified: { type: Boolean, default: false }, // admin-verified organisation credentials
     },
 
     // --- Volunteer-specific profile ---
     volunteerProfile: {
       vehicleType: { type: String, enum: ['bike', 'car', 'van', 'on_foot', 'other'], default: 'bike' },
       isAvailable: { type: Boolean, default: true },
+      // Finer-grained presence than isAvailable's boolean — surfaced in the
+      // admin status dropdown; kept in sync with isAvailable (available <=> true,
+      // busy/offline <=> false) so existing matching queries against isAvailable
+      // are unaffected.
+      availabilityStatus: { type: String, enum: ['available', 'busy', 'offline'], default: 'available' },
       completedDeliveries: { type: Number, default: 0 },
       rating: { type: Number, default: 0, min: 0, max: 5 },
       score: { type: Number, default: 0 },
@@ -107,6 +117,10 @@ const userSchema = new mongoose.Schema(
     isActive: { type: Boolean, default: true },
     isSuspended: { type: Boolean, default: false },
     suspensionReason: { type: String, trim: true },
+    // Harder, more permanent than isSuspended — set only via the admin status
+    // control's "blocked" option.
+    isBlocked: { type: Boolean, default: false },
+    blockedReason: { type: String, trim: true },
 
     isEmailVerified: { type: Boolean, default: false },
     emailVerificationToken: { type: String, select: false },
@@ -131,6 +145,9 @@ const userSchema = new mongoose.Schema(
         addedAt: { type: Date, default: Date.now },
       },
     ],
+
+    // Donor-saved NGOs for quick access from the dashboard
+    favoriteNgos: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   },
   { timestamps: true }
 );
@@ -138,6 +155,7 @@ const userSchema = new mongoose.Schema(
 // Indexes (email already indexed via `unique: true` on the field definition)
 userSchema.index({ role: 1 });
 userSchema.index({ approvalStatus: 1 });
+userSchema.index({ role: 1, approvalStatus: 1 });
 userSchema.index({ location: '2dsphere' });
 
 // Hash password before saving (only when modified)

@@ -7,9 +7,19 @@
  */
 
 const https = require('https');
+const webpush = require('web-push');
 const logger = require('./logger');
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
+
+const vapidConfigured = !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+if (vapidConfigured) {
+  webpush.setVapidDetails(
+    process.env.VAPID_MAILTO || 'mailto:support@smartfoodai.com',
+    process.env.VAPID_PUBLIC_KEY,
+    process.env.VAPID_PRIVATE_KEY
+  );
+}
 
 const postJSON = (url, body) =>
   new Promise((resolve, reject) => {
@@ -36,12 +46,14 @@ const postJSON = (url, body) =>
  * @param {{ title: string, body: string, data?: object, sound?: string }} notification
  */
 const sendPushNotification = async (tokens, { title, body, data = {}, sound = 'default' }) => {
-  if (!tokens || tokens.length === 0) return { sent: 0, failed: 0 };
+  if (!tokens || tokens.length === 0) return { sent: 0, failed: 0, invalidTokens: [] };
 
   const expoTokens = tokens.filter((t) => t.platform === 'expo' && t.token?.startsWith('ExponentPushToken'));
+  const webTokens = tokens.filter((t) => t.platform === 'web');
 
   let sent = 0;
   let failed = 0;
+  const invalidTokens = [];
 
   if (expoTokens.length > 0) {
     const messages = expoTokens.map((t) => ({
@@ -58,10 +70,18 @@ const sendPushNotification = async (tokens, { title, body, data = {}, sound = 'd
       const chunks = [];
       for (let i = 0; i < messages.length; i += 100) chunks.push(messages.slice(i, i + 100));
 
-      for (const chunk of chunks) {
+      for (let c = 0; c < chunks.length; c++) {
+        const chunk = chunks[c];
         const result = await postJSON(EXPO_PUSH_URL, chunk);
         const statuses = result.data || [];
-        statuses.forEach((s) => { if (s.status === 'ok') sent++; else failed++; });
+        statuses.forEach((s, i) => {
+          if (s.status === 'ok') {
+            sent++;
+          } else {
+            failed++;
+            if (s.details?.error === 'DeviceNotRegistered') invalidTokens.push(chunk[i].to);
+          }
+        });
       }
 
       logger.info(`[push] Expo notifications sent=${sent} failed=${failed}`, { title });
@@ -71,7 +91,34 @@ const sendPushNotification = async (tokens, { title, body, data = {}, sound = 'd
     }
   }
 
-  return { sent, failed };
+  if (webTokens.length > 0) {
+    if (!vapidConfigured) {
+      logger.warn('[push] Web push tokens present but VAPID keys are not configured — skipping');
+      failed += webTokens.length;
+    } else {
+      const payload = JSON.stringify({ title, body, data });
+
+      const results = await Promise.allSettled(
+        webTokens.map((t) => webpush.sendNotification(JSON.parse(t.token), payload))
+      );
+
+      results.forEach((result, i) => {
+        if (result.status === 'fulfilled') {
+          sent++;
+        } else {
+          failed++;
+          // 404/410 means the browser subscription has expired or been revoked
+          const statusCode = result.reason?.statusCode;
+          if (statusCode === 404 || statusCode === 410) invalidTokens.push(webTokens[i].token);
+          else logger.error('[push] Web push failed', { error: result.reason?.message });
+        }
+      });
+
+      logger.info(`[push] Web push notifications sent=${results.filter((r) => r.status === 'fulfilled').length}`, { title });
+    }
+  }
+
+  return { sent, failed, invalidTokens };
 };
 
 /**
@@ -85,7 +132,17 @@ sendPushNotification.toUsers = async (User, userIds, notification) => {
     .select('pushTokens').lean();
 
   const allTokens = users.flatMap((u) => u.pushTokens);
-  return sendPushNotification(allTokens, notification);
+  const result = await sendPushNotification(allTokens, notification);
+
+  // Prune tokens the push services reported as expired/revoked
+  if (result.invalidTokens?.length) {
+    await User.updateMany(
+      { _id: { $in: userIds } },
+      { $pull: { pushTokens: { token: { $in: result.invalidTokens } } } }
+    );
+  }
+
+  return result;
 };
 
 module.exports = sendPushNotification;

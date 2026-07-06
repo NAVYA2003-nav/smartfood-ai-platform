@@ -62,8 +62,11 @@ const upload = multer({
 
 const uploadDonationImages = upload.array('images', 5);
 
+const CLOUDINARY_TIMEOUT_MS = 25_000;
+
 function uploadBufferToCloudinary(buffer) {
   return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Cloudinary upload timed out after 25s')), CLOUDINARY_TIMEOUT_MS);
     const stream = cloudinary.uploader.upload_stream(
       {
         folder: 'smartfood-ai/donations',
@@ -72,7 +75,11 @@ function uploadBufferToCloudinary(buffer) {
           { width: 1280, crop: 'limit', quality: 'auto:good', fetch_format: 'auto' },
         ],
       },
-      (err, result) => (err ? reject(err) : resolve(result))
+      (err, result) => {
+        clearTimeout(timer);
+        if (err) reject(err);
+        else resolve(result);
+      }
     );
     stream.end(buffer);
   });
@@ -93,4 +100,16 @@ async function filesToImagePayload(files = []) {
   return results.map((r) => ({ url: r.secure_url, publicId: r.public_id }));
 }
 
-module.exports = { uploadDonationImages, filesToImagePayload, DONATION_IMAGES_DIR };
+// Removes Cloudinary-hosted images (e.g. when their parent donation is deleted).
+// No-ops for local-disk images (publicId has no folder separator) or when
+// Cloudinary isn't configured — safe to call unconditionally.
+async function deleteCloudinaryImages(images = []) {
+  if (!useCloudinary || !images.length) return;
+  const cloudinaryImages = images.filter((img) => img?.publicId?.includes('/'));
+  if (!cloudinaryImages.length) return;
+  await Promise.allSettled(
+    cloudinaryImages.map((img) => cloudinary.uploader.destroy(img.publicId, { resource_type: 'image' }))
+  );
+}
+
+module.exports = { uploadDonationImages, filesToImagePayload, deleteCloudinaryImages, DONATION_IMAGES_DIR };

@@ -1,8 +1,8 @@
 const asyncHandler = require('express-async-handler');
-const https = require('https');
 const User = require('../models/User');
 const Donation = require('../models/Donation');
 const Delivery = require('../models/Delivery');
+const geminiClient = require('../utils/geminiClient');
 
 const SYSTEM_PROMPT = `You are SmartFood AI Assistant — an expert, empathetic AI chatbot for SmartFood AI, India's leading food redistribution platform.
 
@@ -44,7 +44,7 @@ async function buildLiveContext(message, user) {
     // Delivery queries
     if (user && /delivery|eta|pickup|transit|volunteer/.test(msg)) {
       const delivery = await Delivery.findOne({
-        status: { $in: ['assigned', 'picked_up', 'in_transit'] },
+        status: { $in: ['assigned', 'picked_up', 'on_the_way'] },
         $or: [{ volunteer: user._id }],
       }).sort({ updatedAt: -1 }).select('status estimatedDeliveryTime').lean();
       if (delivery) {
@@ -88,9 +88,6 @@ async function buildLiveContext(message, user) {
 
 /* ── Gemini API — primary intelligence engine ───────────────────── */
 async function geminiAnswer(message, userCtx, liveCtx, history = []) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-
   const contents = [];
 
   // Inject up to last 10 history messages (5 turns) for conversation continuity
@@ -108,44 +105,9 @@ async function geminiAnswer(message, userCtx, liveCtx, history = []) {
   const userMessage = contents.length === 0 ? `${contextBlock}\n\nUser: ${message}` : message;
   contents.push({ role: 'user', parts: [{ text: userMessage }] });
 
-  const bodyStr = JSON.stringify({
+  return geminiClient.generateText({
     contents,
-    systemInstruction: contents.length > 1 ? { parts: [{ text: contextBlock }] } : undefined,
-    generationConfig: {
-      maxOutputTokens: 400,
-      temperature: 0.65,
-      topP: 0.9,
-    },
-    safetySettings: [
-      { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
-      { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
-    ],
-  });
-
-  return new Promise((resolve) => {
-    const req = https.request(
-      {
-        hostname: 'generativelanguage.googleapis.com',
-        path: `/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(bodyStr) },
-      },
-      (res) => {
-        let raw = '';
-        res.on('data', (c) => (raw += c));
-        res.on('end', () => {
-          try {
-            const data = JSON.parse(raw);
-            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-            resolve(text?.trim() || null);
-          } catch { resolve(null); }
-        });
-      }
-    );
-    req.on('error', () => resolve(null));
-    req.setTimeout(10000, () => { req.destroy(); resolve(null); });
-    req.write(bodyStr);
-    req.end();
+    systemInstruction: contents.length > 1 ? contextBlock : undefined,
   });
 }
 

@@ -12,11 +12,15 @@ const signAccessToken = (user) =>
     expiresIn: process.env.JWT_EXPIRES_IN || '15m',
   });
 
-const signRefreshToken = (user) =>
+// "Remember me" controls both the JWT's own expiry and whether the refresh
+// cookie survives a browser restart (see setAuthCookies) — unchecked sessions
+// get a short-lived token as defense in depth even if the session cookie is
+// somehow persisted by the browser.
+const signRefreshToken = (user, { rememberMe = false } = {}) =>
   jwt.sign(
-    { id: user._id.toString(), tokenType: 'refresh', jti: crypto.randomUUID() },
+    { id: user._id.toString(), tokenType: 'refresh', rememberMe, jti: crypto.randomUUID() },
     process.env.JWT_REFRESH_SECRET,
-    { expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d' }
+    { expiresIn: rememberMe ? (process.env.JWT_REFRESH_EXPIRES_IN || '30d') : '1d' }
   );
 
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
@@ -42,14 +46,16 @@ const cookieBaseOptions = () => ({
   path: '/',
 });
 
-const setAuthCookies = (res, { accessToken, refreshToken }) => {
+const setAuthCookies = (res, { accessToken, refreshToken, rememberMe = false }) => {
   res.cookie(ACCESS_COOKIE, accessToken, {
     ...cookieBaseOptions(),
     maxAge: msFromDuration(process.env.JWT_EXPIRES_IN || '15m'),
   });
+  // rememberMe=false: no maxAge → a browser session cookie that's discarded
+  // when the browser closes, on top of the shorter 1d token expiry above.
   res.cookie(REFRESH_COOKIE, refreshToken, {
     ...cookieBaseOptions(),
-    maxAge: msFromDuration(process.env.JWT_REFRESH_EXPIRES_IN || '7d'),
+    ...(rememberMe ? { maxAge: msFromDuration(process.env.JWT_REFRESH_EXPIRES_IN || '30d') } : {}),
   });
 };
 

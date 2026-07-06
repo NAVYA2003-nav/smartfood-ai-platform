@@ -17,15 +17,15 @@ const {
 
 const sanitizeUser = (user) => user.toJSON();
 
-const issueSession = async (res, user) => {
+const issueSession = async (res, user, { rememberMe = false } = {}) => {
   const accessToken = signAccessToken(user);
-  const refreshToken = signRefreshToken(user);
+  const refreshToken = signRefreshToken(user, { rememberMe });
 
   user.refreshTokenHash = hashToken(refreshToken);
   user.lastLoginAt = new Date();
   await user.save({ validateBeforeSave: false });
 
-  setAuthCookies(res, { accessToken, refreshToken });
+  setAuthCookies(res, { accessToken, refreshToken, rememberMe });
 
   return { accessToken, refreshToken };
 };
@@ -142,7 +142,7 @@ const resendVerification = asyncHandler(async (req, res) => {
 // @route   POST /api/auth/login
 // @access  Public
 const login = asyncHandler(async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password, rememberMe } = req.body;
 
   const user = await User.findOne({ email: email?.toLowerCase() }).select('+password');
   if (!user || !(await user.matchPassword(password))) {
@@ -164,7 +164,7 @@ const login = asyncHandler(async (req, res) => {
     throw new ApiError(403, 'Your account application was rejected. Contact support for details.');
   }
 
-  const { accessToken, refreshToken } = await issueSession(res, user);
+  const { accessToken, refreshToken } = await issueSession(res, user, { rememberMe: Boolean(rememberMe) });
 
   res.json({
     success: true,
@@ -205,7 +205,7 @@ const refresh = asyncHandler(async (req, res) => {
     throw new ApiError(403, 'Your account has been suspended');
   }
 
-  const { accessToken, refreshToken } = await issueSession(res, user);
+  const { accessToken, refreshToken } = await issueSession(res, user, { rememberMe: Boolean(decoded.rememberMe) });
 
   res.json({ success: true, accessToken, refreshToken });
 });
@@ -320,6 +320,10 @@ const updateProfile = asyncHandler(async (req, res) => {
     locationLat,
     locationLng,
     locationAddress,
+    locationCity,
+    locationState,
+    locationPincode,
+    locationCountry,
   } = req.body;
 
   const user = await User.findById(req.user._id);
@@ -328,13 +332,26 @@ const updateProfile = asyncHandler(async (req, res) => {
   if (phone !== undefined) user.phone = phone;
 
   if (locationLat !== undefined && locationLng !== undefined) {
+    const lat = Number(locationLat);
+    const lng = Number(locationLng);
+    if (Number.isNaN(lat) || Number.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      throw new ApiError(400, 'Coordinates out of valid range');
+    }
     user.location = {
       type: 'Point',
-      coordinates: [Number(locationLng), Number(locationLat)],
+      coordinates: [lng, lat],
       address: locationAddress ?? user.location?.address ?? '',
+      city: locationCity ?? user.location?.city ?? '',
+      state: locationState ?? user.location?.state ?? '',
+      pincode: locationPincode ?? user.location?.pincode ?? '',
+      country: locationCountry ?? user.location?.country ?? '',
     };
-  } else if (locationAddress !== undefined) {
-    user.location.address = locationAddress;
+  } else {
+    if (locationAddress !== undefined) user.location.address = locationAddress;
+    if (locationCity !== undefined) user.location.city = locationCity;
+    if (locationState !== undefined) user.location.state = locationState;
+    if (locationPincode !== undefined) user.location.pincode = locationPincode;
+    if (locationCountry !== undefined) user.location.country = locationCountry;
   }
 
   if (user.role === 'donor') {
@@ -346,7 +363,12 @@ const updateProfile = asyncHandler(async (req, res) => {
     if (capacity !== undefined) user.ngoProfile.capacity = Number(capacity);
   } else if (user.role === 'volunteer') {
     if (vehicleType !== undefined) user.volunteerProfile.vehicleType = vehicleType;
-    if (isAvailable !== undefined) user.volunteerProfile.isAvailable = Boolean(isAvailable);
+    if (isAvailable !== undefined) {
+      user.volunteerProfile.isAvailable = Boolean(isAvailable);
+      // Self-service toggle is binary — map it to the admin dropdown's richer
+      // available/busy/offline field without introducing a "busy" state here.
+      user.volunteerProfile.availabilityStatus = user.volunteerProfile.isAvailable ? 'available' : 'offline';
+    }
   }
 
   await user.save({ validateBeforeSave: false });
@@ -358,7 +380,7 @@ const updateProfile = asyncHandler(async (req, res) => {
 // @route   PATCH /api/auth/location
 // @access  Private
 const updateLocation = asyncHandler(async (req, res) => {
-  const { latitude, longitude, address, city, state, country } = req.body;
+  const { latitude, longitude, address, city, state, pincode, country } = req.body;
 
   if (typeof latitude !== 'number' || typeof longitude !== 'number') {
     return res.status(400).json({ success: false, message: 'latitude and longitude must be numbers' });
@@ -366,14 +388,22 @@ const updateLocation = asyncHandler(async (req, res) => {
   if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
     return res.status(400).json({ success: false, message: 'Coordinates out of valid range' });
   }
+  if (latitude === 0 && longitude === 0) {
+    return res.status(400).json({ success: false, message: 'Coordinates (0, 0) are not a valid real-world location' });
+  }
 
-  const fullAddress = [address, city, state, country].filter(Boolean).join(', ');
+  // Fall back to the raw coordinates so we never persist a blank address record
+  const fullAddress = address || [city, state, country].filter(Boolean).join(', ') || `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
 
   await User.findByIdAndUpdate(req.user._id, {
     $set: {
       'location.type': 'Point',
       'location.coordinates': [longitude, latitude],
-      'location.address': fullAddress || '',
+      'location.address': fullAddress,
+      'location.city': city || '',
+      'location.state': state || '',
+      'location.pincode': pincode || '',
+      'location.country': country || '',
       lastSeen: new Date(),
     },
   });

@@ -1,11 +1,20 @@
+const crypto = require('crypto');
 const asyncHandler = require('express-async-handler');
+// npm install qrcode
+const qrcode = require('qrcode');
 
 const Donation = require('../models/Donation');
 const Notification = require('../models/Notification');
 const { ApiError } = require('../middleware/errorHandler');
 const { filesToImagePayload } = require('../middleware/upload');
+const { checkAndAwardBadges } = require('./rewardsController');
 
 const PAGE_SIZE = 10;
+
+// Environmental-impact estimates per meal rescued (industry-average figures used
+// for donor-facing impact framing — not a precise LCA measurement).
+const CO2_KG_PER_MEAL = 2.5; // avoided landfill methane + production emissions
+const WATER_LITERS_PER_MEAL = 1000; // avoided production water footprint
 
 // A rough fallback so the dashboard always has a meaningful number to show,
 // even when the donor doesn't provide an estimate (≈ 0.4kg per serving).
@@ -30,6 +39,10 @@ const createDonation = asyncHandler(async (req, res) => {
     pickupLat,
     pickupLng,
     pickupAddress,
+    pickupCity,
+    pickupState,
+    pickupPincode,
+    pickupCountry,
   } = req.body;
 
   const quantity = { value: Number(quantityValue), unit: quantityUnit };
@@ -49,25 +62,62 @@ const createDonation = asyncHandler(async (req, res) => {
       type: 'Point',
       coordinates: [Number(pickupLng), Number(pickupLat)],
       address: pickupAddress,
+      city: pickupCity || '',
+      state: pickupState || '',
+      pincode: pickupPincode || '',
+      country: pickupCountry || '',
     },
   });
+
+  // Generate QR code for this donation
+  try {
+    const qrToken = crypto.randomBytes(20).toString('hex');
+    const qrPayload = JSON.stringify({
+      donationId: donation._id.toString(),
+      token: qrToken,
+      foodName: donation.foodName,
+      createdAt: new Date().toISOString(),
+    });
+    const qrDataUrl = await qrcode.toDataURL(qrPayload, {
+      width: 300,
+      margin: 2,
+      color: { dark: '#000000', light: '#ffffff' },
+    });
+    donation.qrCode = { token: qrToken, dataUrl: qrDataUrl, generatedAt: new Date() };
+    await donation.save();
+  } catch (qrErr) {
+    // QR generation failure is non-fatal — donation is already created
+    console.error('QR generation failed:', qrErr.message);
+  }
 
   req.user.donorProfile.totalDonations += 1;
   req.user.donorProfile.mealsSaved += donation.estimatedMeals;
   req.user.donorProfile.impactScore += Math.round(donation.estimatedMeals * 1.5);
   await req.user.save({ validateBeforeSave: false });
 
+  const io = req.app.get('io');
+
+  // Check and award any newly unlocked badges (non-fatal)
+  await checkAndAwardBadges(req.user._id, 'donor', io).catch(() => {});
+
   await Notification.create({
     recipient: req.user._id,
     type: 'new_donation',
     title: 'Donation submitted',
     message: `Your donation "${donation.foodName}" is live and waiting to be matched with an NGO.`,
+    templateKey: 'donationSubmitted',
+    data: { foodName: donation.foodName },
     relatedDonation: donation._id,
     priority: 'normal',
   });
 
-  const io = req.app.get('io');
-  if (io) io.emit('donation:new', { donationId: donation._id, donor: req.user._id });
+  if (io) {
+    io.emit('donation:new', { donationId: donation._id, donor: req.user._id });
+    // Nudges landing-page/live-impact counters (total donations, active donors)
+    // and the leaderboard (donor rank) to refetch instead of sitting frozen.
+    io.emit('stats:update', { reason: 'donation:new' });
+    io.emit('leaderboard:update', { reason: 'donation:new' });
+  }
 
   res.status(201).json({ success: true, message: 'Donation created successfully', data: { donation } });
 });
@@ -81,6 +131,12 @@ const getMyDonations = asyncHandler(async (req, res) => {
   const filter = { donor: req.user._id };
   if (req.query.status) filter.status = req.query.status;
   if (req.query.category) filter.category = req.query.category;
+  if (req.query.search) filter.foodName = { $regex: req.query.search.trim(), $options: 'i' };
+  if (req.query.dateFrom || req.query.dateTo) {
+    filter.createdAt = {};
+    if (req.query.dateFrom) filter.createdAt.$gte = new Date(req.query.dateFrom);
+    if (req.query.dateTo) filter.createdAt.$lte = new Date(req.query.dateTo);
+  }
 
   const [donations, total] = await Promise.all([
     Donation.find(filter)
@@ -172,14 +228,24 @@ const getDonationStats = asyncHandler(async (req, res) => {
     ]),
   ]);
 
+  const totalsResult = totals[0] || { totalDonations: 0, totalMealsSaved: 0, totalQuantity: 0 };
+  totalsResult.co2SavedKg = Math.round(totalsResult.totalMealsSaved * CO2_KG_PER_MEAL);
+  totalsResult.waterSavedLiters = Math.round(totalsResult.totalMealsSaved * WATER_LITERS_PER_MEAL);
+
+  const monthlyWithImpact = monthly.map((m) => ({
+    ...m,
+    co2SavedKg: Math.round(m.meals * CO2_KG_PER_MEAL),
+    waterSavedLiters: Math.round(m.meals * WATER_LITERS_PER_MEAL),
+  }));
+
   res.json({
     success: true,
     message: 'Donation stats fetched successfully',
     data: {
-      totals: totals[0] || { totalDonations: 0, totalMealsSaved: 0, totalQuantity: 0 },
+      totals: totalsResult,
       byStatus,
       byCategory,
-      monthly,
+      monthly: monthlyWithImpact,
     },
   });
 });

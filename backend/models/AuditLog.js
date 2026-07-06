@@ -6,6 +6,7 @@ const AUDIT_ACTIONS = [
   'user_activated',
   'user_deleted',
   'user_role_changed',
+  'user_status_changed',
   'ngo_approved',
   'ngo_rejected',
   'ngo_verified',

@@ -9,6 +9,7 @@ const {
   suspendUser,
   activateUser,
   changeUserRole,
+  updateUserStatus,
   deleteUser,
   getNgos,
   approveNgo,
@@ -19,10 +20,15 @@ const {
   trackVolunteer,
   getDonationsMonitor,
   getDeliveriesMonitor,
+  updateDonationStatus,
+  updateDeliveryStatus,
   getLiveMap,
+  getPresence,
   getAnalytics,
   getAuditLogs,
   getSystemHealth,
+  getErrorLogs,
+  getErrorLogsSummary,
   exportReport,
 } = require('../controllers/adminController');
 const { protect, authorize } = require('../middleware/auth');
@@ -31,6 +37,9 @@ const { ROLES, APPROVAL_STATUSES } = require('../models/User');
 const { ALL_STATUSES } = require('../models/Donation');
 const { DELIVERY_STATUSES } = require('../models/Delivery');
 const { AUDIT_ACTIONS, ENTITY_TYPES } = require('../models/AuditLog');
+const { ROLE_STATUS_OPTIONS } = require('../utils/accountStatus');
+
+const ALL_ACCOUNT_STATUSES = [...new Set(Object.values(ROLE_STATUS_OPTIONS).flat())];
 
 const router = express.Router();
 
@@ -54,6 +63,11 @@ router.put('/users/:id', validate([idParam]), updateUser);
 router.patch('/users/:id/suspend', validate([idParam, body('reason').optional().isString().isLength({ max: 300 })]), suspendUser);
 router.patch('/users/:id/activate', validate([idParam]), activateUser);
 router.patch('/users/:id/role', validate([idParam, body('role').isIn(ROLES)]), changeUserRole);
+router.patch(
+  '/users/:id/status',
+  validate([idParam, body('status').isIn(ALL_ACCOUNT_STATUSES), body('reason').optional().isString().isLength({ max: 300 })]),
+  updateUserStatus
+);
 router.delete('/users/:id', validate([idParam]), deleteUser);
 
 // --- NGO Management ---
@@ -83,12 +97,29 @@ router.get(
 );
 router.get(
   '/deliveries',
-  validate([...pageQuery, query('status').optional().isIn([...DELIVERY_STATUSES, 'active'])]),
+  validate([
+    ...pageQuery,
+    query('status').optional().isIn([...DELIVERY_STATUSES, 'active']),
+    query('search').optional().isString().trim(),
+  ]),
   getDeliveriesMonitor
+);
+router.patch(
+  '/donations/:id/status',
+  validate([idParam, body('status').isIn(ALL_STATUSES), body('note').optional().isString().isLength({ max: 300 })]),
+  updateDonationStatus
+);
+router.patch(
+  '/deliveries/:id/status',
+  validate([idParam, body('status').isIn(DELIVERY_STATUSES), body('note').optional().isString().isLength({ max: 300 })]),
+  updateDeliveryStatus
 );
 
 // --- Live Map Center ---
 router.get('/live-map', getLiveMap);
+
+// --- Command Center: live presence snapshot ---
+router.get('/presence', getPresence);
 
 // --- AI Analytics ---
 router.get('/analytics', getAnalytics);
@@ -108,12 +139,16 @@ router.get(
 // --- System Health ---
 router.get('/system-health', getSystemHealth);
 
+// --- Error Logs ---
+router.get('/error-logs', validate(pageQuery), getErrorLogs);
+router.get('/error-logs/summary', getErrorLogsSummary);
+
 // --- Reports ---
 router.get(
   '/reports/export',
   validate([
     query('type').isIn(['donations', 'deliveries', 'ngos', 'volunteers']),
-    query('format').isIn(['csv', 'pdf']),
+    query('format').isIn(['csv', 'pdf', 'excel', 'xlsx']),
   ]),
   exportReport
 );

@@ -232,12 +232,15 @@ const run = async () => {
   check('PATCH /admin/ngos/:id/reject -> 200', rejectRes.status === 200, JSON.stringify(rejectBody));
   check('NGO approvalStatus is rejected', rejectBody.data?.approvalStatus === 'rejected');
 
-  // Reset isEmailVerified so the verify endpoint has something to do
-  await User.findByIdAndUpdate(ngo.id, { isEmailVerified: false });
+  // Reset ngoProfile.isVerified so the verify endpoint has something to do
+  // (verifyNgo marks organisation/registration identity as verified via
+  // ngoProfile.isVerified — isEmailVerified is a separate, unrelated flag
+  // for the email-confirmation-link flow.)
+  await User.findByIdAndUpdate(ngo.id, { 'ngoProfile.isVerified': false });
   const verifyRes = await patch(`/admin/ngos/${ngo.id}/verify`, {}, adminToken);
   const verifyBody = await verifyRes.json();
   check('PATCH /admin/ngos/:id/verify -> 200', verifyRes.status === 200, JSON.stringify(verifyBody));
-  check('NGO isEmailVerified is true', verifyBody.data?.isEmailVerified === true);
+  check('NGO ngoProfile.isVerified is true', verifyBody.data?.ngoProfile?.isVerified === true);
 
   const reVerifyRes = await patch(`/admin/ngos/${ngo.id}/verify`, {}, adminToken);
   check('Re-verifying already-verified NGO -> 400', reVerifyRes.status === 400);

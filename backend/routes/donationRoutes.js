@@ -47,6 +47,9 @@ router.get(
     query('limit').optional().isInt({ min: 1, max: 50 }),
     query('status').optional().isIn(ALL_STATUSES),
     query('category').optional().isIn(FOOD_CATEGORIES),
+    query('search').optional().trim().isLength({ max: 120 }),
+    query('dateFrom').optional().isISO8601(),
+    query('dateTo').optional().isISO8601(),
   ]),
   getMyDonations
 );

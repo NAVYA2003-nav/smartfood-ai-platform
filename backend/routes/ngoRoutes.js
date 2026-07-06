@@ -55,6 +55,8 @@ router.get(
     query('page').optional().isInt({ min: 1 }),
     query('limit').optional().isInt({ min: 1, max: 50 }),
     query('status').optional().isIn(ALL_STATUSES),
+    query('category').optional().isIn(FOOD_CATEGORIES),
+    query('search').optional().isString().isLength({ max: 100 }),
   ]),
   getRequests
 );

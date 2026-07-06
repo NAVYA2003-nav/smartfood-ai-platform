@@ -8,7 +8,7 @@ const { ApiError } = require('../middleware/errorHandler');
 const { computeMatchScore, haversineDistanceKm } = require('../services/recommendationService');
 const nearbyDonationAlerts = require('../services/nearbyDonationAlerts');
 
-const { STATUS_FLOW, TERMINAL_STATUSES } = Donation;
+const { STATUS_FLOW, TERMINAL_STATUSES, FOOD_CATEGORIES } = Donation;
 
 const PAGE_SIZE = 10;
 const EARTH_RADIUS_KM = 6378.1; // matches MongoDB's spherical-distance reference radius
@@ -293,6 +293,8 @@ const acceptDonation = asyncHandler(async (req, res) => {
     type: 'ngo_acceptance',
     title: 'Your donation was accepted!',
     message: `${ngoLabel} has accepted your donation "${donation.foodName}" and will arrange pickup soon.`,
+    templateKey: 'donationAccepted',
+    data: { ngoName: ngoLabel, foodName: donation.foodName },
     relatedDonation: donation._id,
     priority: 'high',
   });
@@ -309,7 +311,7 @@ const acceptDonation = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Donation accepted — it now appears in your requests', data: { donation } });
 });
 
-// @desc   List donations this NGO has accepted (its "requests"), with status + filters
+// @desc   List donations this NGO has accepted (its "requests"), with status / category / search filters
 // @route  GET /api/ngo/requests
 const getRequests = asyncHandler(async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
@@ -317,6 +319,10 @@ const getRequests = asyncHandler(async (req, res) => {
 
   const filter = { assignedNgo: req.user._id };
   if (req.query.status) filter.status = req.query.status;
+  if (req.query.category && FOOD_CATEGORIES.includes(req.query.category)) filter.category = req.query.category;
+  if (req.query.search) {
+    filter.foodName = { $regex: req.query.search.trim(), $options: 'i' };
+  }
 
   const [requests, total] = await Promise.all([
     Donation.find(filter)

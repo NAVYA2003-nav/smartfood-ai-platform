@@ -9,6 +9,11 @@ const { haversineKm, round1, round2, clamp } = require('../utils/aiUtils');
 
 const MODEL_ID = 'delivery_eta';
 const BASELINE_SPEED_KMH = 30;
+// Sanity bounds for a real pickup→delivery trip: anything faster implies bad
+// timestamp data (e.g. seed data with near-simultaneous pickedUpAt/deliveredAt),
+// not an actual delivery — 120 km/h comfortably covers highway-speed transit.
+const MIN_PLAUSIBLE_DURATION_MIN = 1;
+const MAX_PLAUSIBLE_SPEED_KMH = 120;
 
 const ensureModelRecord = () =>
   AIModel.findOneAndUpdate(
@@ -34,14 +39,17 @@ const extractSpeed = (delivery) => {
   if (!delivery.pickupLocation?.coordinates || !delivery.dropoffLocation?.coordinates) return null;
 
   const durationMin = (new Date(deliveredAt) - new Date(pickedUpAt)) / 60000;
-  if (durationMin <= 0 || durationMin > 240) return null;
+  if (durationMin < MIN_PLAUSIBLE_DURATION_MIN || durationMin > 240) return null;
 
   const [lng1, lat1] = delivery.pickupLocation.coordinates;
   const [lng2, lat2] = delivery.dropoffLocation.coordinates;
   const distKm = haversineKm(lat1, lng1, lat2, lng2);
   if (distKm < 0.05) return null;
 
-  return { distKm, durationMin, speedKmh: (distKm / durationMin) * 60 };
+  const speedKmh = (distKm / durationMin) * 60;
+  if (speedKmh > MAX_PLAUSIBLE_SPEED_KMH) return null;
+
+  return { distKm, durationMin, speedKmh };
 };
 
 const train = async () => {
@@ -155,16 +163,56 @@ const getLatest = async () => {
     .populate('donation', 'foodName')
     .lean();
 
-  const etaPredictions = await Promise.all(
-    active.map(async (d) => {
-      const eta = await predictEta(d);
-      return {
-        deliveryId: d._id,
-        foodName: d.donation?.foodName || '—',
-        ...(eta || { distanceKm: null, estimatedTransitMin: null, avgSpeedKmh: null }),
-      };
-    })
-  );
+  // Batch-fetch all completed deliveries for the unique volunteers in one query
+  const volunteerIds = [...new Set(active.map((d) => d.volunteer).filter(Boolean).map(String))];
+  const historicalDeliveries = volunteerIds.length
+    ? await Delivery.find({ volunteer: { $in: volunteerIds }, status: 'delivered' })
+        .select('pickupLocation dropoffLocation timestamps_ volunteer')
+        .lean()
+    : [];
+
+  // Build volunteer → speeds map
+  const speedsByVolunteer = new Map();
+  for (const d of historicalDeliveries) {
+    const volId = String(d.volunteer);
+    const sample = extractSpeed(d);
+    if (!sample) continue;
+    if (!speedsByVolunteer.has(volId)) speedsByVolunteer.set(volId, []);
+    speedsByVolunteer.get(volId).push(sample.speedKmh);
+  }
+
+  const etaPredictions = active.map((d) => {
+    if (!d.pickupLocation?.coordinates || !d.dropoffLocation?.coordinates) {
+      return { deliveryId: d._id, foodName: d.donation?.foodName || '—', distanceKm: null, estimatedTransitMin: null, avgSpeedKmh: null, confidenceScore: 0.5 };
+    }
+    const [lng1, lat1] = d.pickupLocation.coordinates;
+    const [lng2, lat2] = d.dropoffLocation.coordinates;
+    const distKm = haversineKm(lat1, lng1, lat2, lng2);
+
+    const volSpeeds = d.volunteer ? speedsByVolunteer.get(String(d.volunteer)) : null;
+    const sampleCount = volSpeeds?.length || 0;
+    let speedKmh = BASELINE_SPEED_KMH;
+    if (volSpeeds && volSpeeds.length >= 3) {
+      speedKmh = volSpeeds.reduce((a, s) => a + s, 0) / volSpeeds.length;
+    }
+
+    // Confidence based on historical sample size
+    let confidenceScore;
+    if (sampleCount === 0) confidenceScore = 0.50;
+    else if (sampleCount <= 5) confidenceScore = 0.65;
+    else if (sampleCount <= 20) confidenceScore = 0.80;
+    else confidenceScore = 0.90;
+
+    return {
+      deliveryId: d._id,
+      foodName: d.donation?.foodName || '—',
+      distanceKm: round1(distKm),
+      estimatedTransitMin: Math.round((distKm / speedKmh) * 60),
+      avgSpeedKmh: round1(speedKmh),
+      historicalSamples: sampleCount,
+      confidenceScore,
+    };
+  });
 
   return { model, activePredictions: etaPredictions };
 };

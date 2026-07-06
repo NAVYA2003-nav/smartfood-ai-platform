@@ -7,6 +7,10 @@ const pointSchema = new mongoose.Schema(
     type: { type: String, enum: ['Point'], default: 'Point' },
     coordinates: { type: [Number], required: true }, // [longitude, latitude]
     address: { type: String, trim: true },
+    city: { type: String, trim: true, default: '' },
+    state: { type: String, trim: true, default: '' },
+    pincode: { type: String, trim: true, default: '' },
+    country: { type: String, trim: true, default: '' },
   },
   { _id: false }
 );
@@ -59,6 +63,13 @@ const deliverySchema = new mongoose.Schema(
     ngoRatingOfVolunteer: ratingSchema,
     volunteerFeedbackOnNgo: ratingSchema,
 
+    // Phase 2: complete cross-role rating support
+    donorRatingOfVolunteer: ratingSchema,
+    donorRatingOfNgo: ratingSchema,
+    volunteerRatingOfDonor: ratingSchema,
+    volunteerRatingOfNgo: ratingSchema,
+    ngoRatingOfDonor: ratingSchema,
+
     cancelReason: { type: String, trim: true },
   },
   { timestamps: true }
@@ -68,6 +79,8 @@ deliverySchema.index({ pickupLocation: '2dsphere' });
 deliverySchema.index({ dropoffLocation: '2dsphere' });
 deliverySchema.index({ liveLocation: '2dsphere' });
 deliverySchema.index({ volunteer: 1, status: 1 });
+deliverySchema.index({ ngo: 1, status: 1 });
+deliverySchema.index({ donor: 1 });
 
 deliverySchema.pre('save', function stampStatusTimes(next) {
   if (this.isModified('status')) {

@@ -6,7 +6,7 @@ const AuditLog = require('../models/AuditLog');
  */
 const recordAudit = async ({ actor, action, entityType, entityId, entityLabel, before, after, message, req }) => {
   try {
-    await AuditLog.create({
+    const logEntry = await AuditLog.create({
       actor: actor?._id || actor,
       actorName: actor?.name,
       actorRole: actor?.role,
@@ -19,6 +19,9 @@ const recordAudit = async ({ actor, action, entityType, entityId, entityLabel, b
       message,
       ip: req?.ip,
     });
+
+    const io = req?.app?.get('io');
+    if (io) io.to('admins').emit('audit:new', logEntry);
   } catch (err) {
     console.error('Audit log write failed:', err.message);
   }

@@ -240,6 +240,23 @@ const templates = {
     }),
   }),
 
+  donationReminder: ({ name, foodName, whenText, scheduleUrl }) => ({
+    subject: `⏰ Reminder: "${foodName}" donation coming up`,
+    text: `Hi ${name},\n\nYour recurring donation "${foodName}" is scheduled for ${whenText}.\n\nManage your schedule: ${scheduleUrl}`,
+    html: wrap({
+      preheader: `Your recurring donation "${foodName}" is coming up ${whenText}.`,
+      body: `
+        ${badge('Reminder', '#FF6B35')}
+        ${h1('Your donation is coming up')}
+        ${p(`Hi <strong>${name}</strong>,`)}
+        ${p(`Your recurring donation <strong>${foodName}</strong> is scheduled for <strong>${whenText}</strong>. Please have it ready for pickup.`)}
+        ${btn(scheduleUrl, '→ Manage Schedule')}
+        ${divider()}
+        ${muted("You're receiving this because reminders are enabled for this recurring donation schedule.")}
+      `,
+    }),
+  }),
+
 };
 
 module.exports = templates;

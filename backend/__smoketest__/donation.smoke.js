@@ -82,13 +82,17 @@ async function run() {
   body = await res.json();
   check('create donation -> 201', res.status === 201, JSON.stringify(body));
   check('donation has GeoJSON pickupLocation', body.data?.donation?.pickupLocation?.type === 'Point', JSON.stringify(body.data?.donation?.pickupLocation));
-  check('donation has uploaded image url', /^\/uploads\/donations\//.test(body.data?.donation?.images?.[0]?.url || ''), JSON.stringify(body.data?.donation?.images));
+  const imageUrl = body.data?.donation?.images?.[0]?.url || '';
+  const isCloudinaryUrl = /^https:\/\/res\.cloudinary\.com\//.test(imageUrl);
+  const isLocalUrl = /^\/uploads\/donations\//.test(imageUrl);
+  check('donation has uploaded image url', isCloudinaryUrl || isLocalUrl, JSON.stringify(body.data?.donation?.images));
   check('donation status defaults to pending', body.data?.donation?.status === 'pending');
   const donationId = body.data?.donation?._id;
 
   console.log('\n--- 3. Uploaded image is statically served ---');
-  const imageUrl = body.data?.donation?.images?.[0]?.url;
-  res = await fetch(`http://127.0.0.1:${process.env.PORT || 5000}${imageUrl}`);
+  // Cloudinary URLs are already absolute (served from the CDN); local-fallback
+  // URLs are relative paths served by this API instance.
+  res = await fetch(isCloudinaryUrl ? imageUrl : `http://127.0.0.1:${process.env.PORT || 5000}${imageUrl}`);
   check('uploaded image served -> 200', res.status === 200);
 
   console.log('\n--- 4. Validation rejects a bad payload (missing required fields) ---');

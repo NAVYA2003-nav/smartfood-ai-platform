@@ -91,10 +91,19 @@ const train = async () => {
         return { date, actual: val };
       });
 
+      // Confidence based on training window size (catDonations = data points used)
+      const dataPoints = catDonations.length;
+      let confidenceScore;
+      if (dataPoints < 10) confidenceScore = 0.55;
+      else if (dataPoints < 30) confidenceScore = 0.72;
+      else confidenceScore = 0.85;
+      confidenceScore = Math.round(confidenceScore * 100) / 100;
+
       forecastByCategory[cat] = {
         currentDailyAvg: round1(dailySeries.slice(-7).reduce((a, b) => a + b, 0) / 7),
         slope: Math.round(slope * 100) / 100,
         r2: Math.round(r2 * 100) / 100,
+        confidenceScore,
         daily,
         weekly,
         monthly,

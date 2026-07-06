@@ -10,6 +10,7 @@ const {
   getWasteRisk,
   getDeliveryEta,
   getRouteOptimization,
+  getInsights,
 } = require('../controllers/aiController');
 
 const router = express.Router();
@@ -47,5 +48,8 @@ router.get(
 router.get('/waste-risk', getWasteRisk);
 router.get('/delivery-eta', getDeliveryEta);
 router.get('/route-optimization', getRouteOptimization);
+
+// ── Strategic AI recommendations (Gemini-powered, with rule-based fallback) ──
+router.post('/insights', getInsights);
 
 module.exports = router;

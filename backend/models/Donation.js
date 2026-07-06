@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { deleteCloudinaryImages } = require('../middleware/upload');
 
 const STATUS_FLOW = [
   'pending',
@@ -26,6 +27,10 @@ const pointSchema = new mongoose.Schema(
       },
     },
     address: { type: String, trim: true, required: [true, 'Pickup address is required'] },
+    city: { type: String, trim: true, default: '' },
+    state: { type: String, trim: true, default: '' },
+    pincode: { type: String, trim: true, default: '' },
+    country: { type: String, trim: true, default: '' },
   },
   { _id: false }
 );
@@ -110,6 +115,26 @@ const donationSchema = new mongoose.Schema(
 
     cancelledReason: { type: String, trim: true },
     deliveredAt: { type: Date },
+
+    // QR code verification
+    qrCode: {
+      token: { type: String, index: { unique: true, sparse: true } },
+      dataUrl: String, // base64 PNG data URL for display
+      generatedAt: Date,
+    },
+    qrScanHistory: [
+      {
+        scannedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        role: { type: String, enum: ['volunteer', 'ngo', 'admin'] },
+        scanType: { type: String, enum: ['pickup', 'delivery', 'verify'] },
+        timestamp: { type: Date, default: Date.now },
+        location: {
+          type: { type: String, enum: ['Point'] },
+          coordinates: [Number], // [lng, lat]
+        },
+        note: { type: String, trim: true },
+      },
+    ],
   },
   { timestamps: true }
 );
@@ -123,7 +148,16 @@ donationSchema.index({ assignedNgo: 1, status: 1 });
 // Track status transitions automatically
 donationSchema.pre('save', function pushStatusHistory(next) {
   if (this.isNew || this.isModified('status')) {
-    this.statusHistory.push({ status: this.status, changedAt: new Date() });
+    // $locals is a transient (non-persisted) bag — callers that know who's
+    // making the change (e.g. an admin override) can set these just before
+    // save() to get attribution in the history entry; everyone else is
+    // unaffected and behaves exactly as before.
+    this.statusHistory.push({
+      status: this.status,
+      changedAt: new Date(),
+      changedBy: this.$locals.statusChangedBy,
+      note: this.$locals.statusChangeNote,
+    });
     if (this.status === 'delivered' && !this.deliveredAt) {
       this.deliveredAt = new Date();
     }
@@ -133,6 +167,16 @@ donationSchema.pre('save', function pushStatusHistory(next) {
 
 donationSchema.virtual('isExpired').get(function () {
   return this.expiryTime < new Date() && !TERMINAL_STATUSES.includes(this.status);
+});
+
+// Clean up CDN-hosted images whenever a donation document is removed.
+donationSchema.pre('deleteOne', { document: true, query: false }, async function cleanupImages(next) {
+  await deleteCloudinaryImages(this.images);
+  next();
+});
+
+donationSchema.post('findOneAndDelete', async function cleanupImages(doc) {
+  if (doc) await deleteCloudinaryImages(doc.images);
 });
 
 donationSchema.set('toJSON', { virtuals: true });

@@ -45,6 +45,8 @@ router.get(
     query('page').optional().isInt({ min: 1 }),
     query('limit').optional().isInt({ min: 1, max: 50 }),
     query('status').optional().isIn(['delivered', 'cancelled']),
+    query('dateFrom').optional().isISO8601(),
+    query('dateTo').optional().isISO8601(),
   ]),
   getHistory
 );

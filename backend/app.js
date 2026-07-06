@@ -28,6 +28,15 @@ const chatRoutes = require('./routes/chatRoutes');
 const certificateRoutes = require('./routes/certificateRoutes');
 const importRoutes = require('./routes/importRoutes');
 const pushRoutes = require('./routes/pushRoutes');
+const downloadRoutes = require('./routes/downloadRoutes');
+const rewardsRoutes = require('./routes/rewardsRoutes');
+const leaderboardRoutes = require('./routes/leaderboardRoutes');
+const qrRoutes = require('./routes/qrRoutes');
+const ratingRoutes = require('./routes/ratingRoutes');
+const searchRoutes = require('./routes/searchRoutes');
+const favoriteRoutes = require('./routes/favoriteRoutes');
+const donorRoutes = require('./routes/donorRoutes');
+const recurringDonationRoutes = require('./routes/recurringDonationRoutes');
 
 const app = express();
 
@@ -75,18 +84,47 @@ app.use(cookieParser());
 app.use(mongoSanitize());
 app.use(xss());
 
-// Serve uploaded donation images
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Serve uploaded donation images (local-fallback only — Cloudinary-hosted
+// images are served from the CDN with their own cache headers)
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '7d', immutable: true }));
 
-// Global rate limiter (general API traffic)
+// Global rate limiter (general API traffic). Admin dashboard traffic is exempted
+// here and given its own, higher ceiling below — the admin UI polls several
+// endpoints (System Health, Command Center) every 10s and loads many more
+// data-heavy panels per page than other roles, so it was exhausting this budget
+// within minutes and causing widgets to fail with 429s.
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 300,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Too many requests, please try again later.' },
+  skip: (req) => req.originalUrl.startsWith('/api/admin'),
 });
 app.use('/api', apiLimiter);
+
+const adminApiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 3000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many requests, please try again later.' },
+});
+app.use('/api/admin', adminApiLimiter);
+
+// Root route — friendly landing for developers hitting the bare server URL
+app.get('/', (_req, res) => {
+  res.json({
+    name: 'SmartFood AI API',
+    status: 'Running',
+    version: process.env.npm_package_version || '1.0.0',
+    environment: process.env.NODE_ENV || 'development',
+    timestamp: new Date().toISOString(),
+    api: '/api',
+    health: '/api/health',
+    docs: null,
+  });
+});
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -108,6 +146,15 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/certificates', certificateRoutes);
 app.use('/api/admin/import', importRoutes);
 app.use('/api/push', pushRoutes);
+app.use('/api/download', downloadRoutes);
+app.use('/api/qr', qrRoutes);
+app.use('/api/rewards', rewardsRoutes);
+app.use('/api/leaderboard', leaderboardRoutes);
+app.use('/api/ratings', ratingRoutes);
+app.use('/api/search', searchRoutes);
+app.use('/api/donor/favorites', favoriteRoutes);
+app.use('/api/donor', donorRoutes);
+app.use('/api/donation-schedules', recurringDonationRoutes);
 
 // Sentry error handler — must be before custom errorHandler, after all routes
 setupSentryErrorHandler(app);

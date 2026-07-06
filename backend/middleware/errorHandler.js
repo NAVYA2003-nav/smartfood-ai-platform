@@ -1,3 +1,5 @@
+const ErrorLog = require('../models/ErrorLog');
+
 class ApiError extends Error {
   constructor(statusCode, message, details = null) {
     super(message);
@@ -48,6 +50,19 @@ const errorHandler = (err, req, res, next) => {
 
   if (process.env.NODE_ENV !== 'production') {
     console.error(err);
+  }
+
+  // Fire-and-forget: persist 5xx errors for the in-app error dashboard.
+  // Never blocks the response or rethrows — Sentry already has its own capture.
+  if (statusCode >= 500) {
+    ErrorLog.create({
+      message: err.message,
+      stack: err.stack,
+      statusCode,
+      method: req.method,
+      path: req.originalUrl,
+      userId: req.user?._id,
+    }).catch((logErr) => console.error('ErrorLog write failed:', logErr.message));
   }
 
   res.status(statusCode).json({

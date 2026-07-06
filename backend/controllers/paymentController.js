@@ -21,7 +21,8 @@ exports.createOrder = asyncHandler(async (req, res) => {
   }
 
   const razorpay = getRazorpay();
-  const receipt = `sfai_${req.user._id}_${Date.now()}`;
+  // Razorpay caps `receipt` at 40 chars — keep it unique with a trimmed user id + timestamp.
+  const receipt = `sfai_${Date.now()}_${req.user._id.toString().slice(-6)}`;
   const mealsSponsored = Math.floor(amount / MEAL_PRICE);
 
   if (!razorpay) {

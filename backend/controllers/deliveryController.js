@@ -48,6 +48,8 @@ const rateVolunteer = asyncHandler(async (req, res) => {
     type: 'system',
     title: 'You received a new rating',
     message: `${ngoLabel} rated your delivery ${score}/5${feedback ? `: "${feedback}"` : '.'}`,
+    templateKey: feedback ? 'volunteerRatingReceivedWithFeedback' : 'volunteerRatingReceived',
+    data: feedback ? { raterName: ngoLabel, score, feedback } : { raterName: ngoLabel, score },
     relatedDonation: delivery.donation,
     relatedDelivery: delivery._id,
     priority: 'normal',
