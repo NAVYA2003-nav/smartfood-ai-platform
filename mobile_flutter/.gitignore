@@ -46,3 +46,6 @@ app.*.map.json
 
 # Machine-specific local SDK paths
 android/local.properties
+
+# Gradle local cache/state
+android/.gradle/
