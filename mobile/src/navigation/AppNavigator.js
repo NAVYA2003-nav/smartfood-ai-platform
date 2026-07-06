@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { ActivityIndicator, View, StatusBar } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useDispatch, useSelector } from 'react-redux';
 import { loadMe } from '../store/authSlice';
@@ -21,6 +21,10 @@ import DeliveryDetail from '../screens/volunteer/DeliveryDetail';
 
 const Stack = createNativeStackNavigator();
 const BRAND = '#E23744';
+
+// Shared ref so push-notification tap handlers (registered outside the React
+// tree, in App.js) can navigate once the container is mounted.
+export const navigationRef = createNavigationContainerRef();
 
 const screenOptions = {
   headerShown: false,
@@ -93,7 +97,7 @@ export default function AppNavigator() {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
       <Stack.Navigator screenOptions={{ headerShown: false, animation: 'fade' }}>
         {!user ? (

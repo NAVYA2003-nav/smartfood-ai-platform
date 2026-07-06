@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { Provider, useSelector, useDispatch } from 'react-redux';
 import * as Notifications from 'expo-notifications';
 import store from './src/store/store';
-import AppNavigator from './src/navigation/AppNavigator';
+import AppNavigator, { navigationRef } from './src/navigation/AppNavigator';
 import client from './src/api/client';
 import { setPushToken } from './src/store/authSlice';
 
@@ -65,7 +65,18 @@ function PushSetup() {
     });
 
     responseListener.current = Notifications.addNotificationResponseReceivedListener((r) => {
-      console.log('[push] tapped:', r.notification.request.content.data);
+      const data = r.notification.request.content.data || {};
+      if (!navigationRef.isReady()) return;
+
+      try {
+        if (data.deliveryId) {
+          navigationRef.navigate('DeliveryDetail', { deliveryId: data.deliveryId });
+        } else if (data.screen) {
+          navigationRef.navigate(data.screen, data.params || {});
+        }
+      } catch (err) {
+        console.warn('[push] navigation failed:', err.message);
+      }
     });
 
     return () => {
