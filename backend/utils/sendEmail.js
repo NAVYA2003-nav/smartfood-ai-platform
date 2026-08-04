@@ -1,4 +1,5 @@
 const nodemailer = require('nodemailer');
+const dns = require('dns').promises;
 const logger = require('./logger');
 
 // Support both EMAIL_* (preferred) and legacy SMTP_* env var naming
@@ -12,16 +13,34 @@ const cfg = () => ({
 
 let _transporter = null;
 
-const getTransporter = () => {
+// Some PaaS hosts (e.g. Render) have no outbound IPv6 route, but the SMTP host
+// can still resolve to an IPv6 address first — causing ENETUNREACH regardless
+// of dns.setDefaultResultOrder. Resolve an IPv4 address ourselves and connect
+// to it directly, keeping the original hostname as the TLS servername so the
+// certificate still validates.
+const resolveIPv4Host = async (host) => {
+  try {
+    const addresses = await dns.resolve4(host);
+    if (addresses && addresses[0]) return addresses[0];
+  } catch (err) {
+    logger.warn(`[email] IPv4 resolution failed for ${host}, falling back to hostname`, { error: err.message });
+  }
+  return host;
+};
+
+const getTransporter = async () => {
   if (_transporter) return _transporter;
   const { host, port, user, pass } = cfg();
   if (!host || !user || !pass) return null;
 
+  const connectHost = await resolveIPv4Host(host);
+
   _transporter = nodemailer.createTransport({
-    host,
+    host: connectHost,
     port,
     secure: port === 465,
     auth: { user, pass },
+    tls: { servername: host },
     pool: true,
     maxConnections: 5,
     maxMessages: 100,
@@ -43,7 +62,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * @returns {{ delivered: boolean, messageId?: string, reason?: string }}
  */
 const sendEmail = async ({ to, subject, html, text, type = 'email' }, retries = 3) => {
-  const transporter = getTransporter();
+  const transporter = await getTransporter();
   const { user, from } = cfg();
 
   if (!transporter) {
