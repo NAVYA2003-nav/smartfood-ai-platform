@@ -155,9 +155,11 @@ const login = asyncHandler(async (req, res) => {
     throw new ApiError(403, 'Your account has been suspended. Contact support for assistance.');
   }
 
-  if (!user.isEmailVerified) {
-    throw new ApiError(403, 'Please verify your email address before logging in');
-  }
+  // Email verification is not enforced at login — outbound SMTP is unavailable on this
+  // deployment's hosting tier, so a hard block here would permanently lock out every
+  // real self-registered user. isEmailVerified is still tracked and set by the
+  // verify-email flow whenever a mailer is available; see
+  // docs/internal/EMAIL_DELIVERY_LIMITATION.md.
 
   if (['ngo', 'volunteer'].includes(user.role) && user.approvalStatus === 'pending') {
     throw new ApiError(403, 'Your account is awaiting admin approval. You will be notified once approved.');
