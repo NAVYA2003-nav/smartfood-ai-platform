@@ -1,5 +1,10 @@
 require('dotenv').config();
 
+// Some PaaS hosts (e.g. Render) have no outbound IPv6 route, but Node's default
+// DNS lookup order can still hand back an AAAA record first, causing ENETUNREACH
+// on any outbound connection (SMTP, third-party APIs, etc.). Prefer IPv4 globally.
+require('dns').setDefaultResultOrder('ipv4first');
+
 const http = require('http');
 const { Server } = require('socket.io');
 
