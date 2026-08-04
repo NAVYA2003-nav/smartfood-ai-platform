@@ -25,6 +25,9 @@ const getTransporter = () => {
     pool: true,
     maxConnections: 5,
     maxMessages: 100,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
   });
 
   return _transporter;

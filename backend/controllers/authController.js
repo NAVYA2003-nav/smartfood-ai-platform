@@ -66,7 +66,9 @@ const register = asyncHandler(async (req, res) => {
 
   const verifyUrl = `${process.env.CLIENT_URL}/verify-email/${verificationToken}`;
   const verifyTpl = emailTemplates.emailVerification({ name: user.name, verifyUrl });
-  await sendEmail({ to: user.email, ...verifyTpl, type: 'emailVerification' });
+  // Non-blocking — matches the welcome/reset-confirm emails below; registration
+  // must not hang the response waiting on a third-party SMTP round trip.
+  sendEmail({ to: user.email, ...verifyTpl, type: 'emailVerification' }).catch(() => {});
 
   if (user.role === 'ngo') {
     const admins = await User.find({ role: 'admin' }).select('_id');
@@ -132,7 +134,7 @@ const resendVerification = asyncHandler(async (req, res) => {
 
     const verifyUrl = `${process.env.CLIENT_URL}/verify-email/${verificationToken}`;
     const resendTpl = emailTemplates.resendVerification({ name: user.name, verifyUrl });
-    await sendEmail({ to: user.email, ...resendTpl, type: 'resendVerification' });
+    sendEmail({ to: user.email, ...resendTpl, type: 'resendVerification' }).catch(() => {});
   }
 
   res.json({ success: true, message: 'If an account with that email exists and is unverified, a new link has been sent.' });
@@ -249,7 +251,7 @@ const forgotPassword = asyncHandler(async (req, res) => {
 
     const resetUrl = `${process.env.CLIENT_URL}/reset-password/${rawToken}`;
     const resetTpl = emailTemplates.forgotPassword({ name: user.name, resetUrl });
-    await sendEmail({ to: user.email, ...resetTpl, type: 'forgotPassword' });
+    sendEmail({ to: user.email, ...resetTpl, type: 'forgotPassword' }).catch(() => {});
   }
 
   // Always return success to avoid revealing whether an email is registered
