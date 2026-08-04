@@ -16,4 +16,4 @@ Disallow: /verify-email
 Disallow: /reset-password
 
 # Sitemap
-Sitemap: https://smartfoodai.app/sitemap.xml
+Sitemap: https://smartfood-ai-frontend.vercel.app/sitemap.xml

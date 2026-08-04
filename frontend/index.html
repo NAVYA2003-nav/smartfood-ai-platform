@@ -5,11 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
     <!-- Primary meta -->
-    <title>SmartFood AI | Reduce Food Waste. Feed Lives.</title>
-    <meta name="description" content="SmartFood AI — Intelligent Food Redistribution &amp; Hunger Prediction Platform. Connect donors, NGOs, and volunteers to eliminate food waste and fight hunger." />
-    <meta name="keywords" content="food waste reduction, food donation, hunger relief, NGO, volunteer, food redistribution" />
+    <title>SmartFood AI – Intelligent Food Redistribution &amp; Hunger Prediction Platform</title>
+    <meta name="description" content="SmartFood AI is an intelligent food redistribution and hunger prediction platform connecting donors, NGOs, and volunteers with AI-powered logistics to eliminate food waste and fight hunger." />
+    <meta name="keywords" content="SmartFood AI, smart food ai, food redistribution, hunger prediction, food waste reduction, food donation platform, NGO food donation, volunteer delivery, AI food logistics, hunger relief" />
     <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="https://smartfoodai.app/" />
+    <!-- To verify this site in Google Search Console via the HTML tag method, uncomment
+         and fill in the content value with the token Search Console gives you:
+    <meta name="google-site-verification" content="PASTE_VERIFICATION_TOKEN_HERE" /> -->
+    <link rel="canonical" href="https://smartfood-ai-frontend.vercel.app/" />
 
     <!-- Performance: warm up connection to the Leaflet map tile host -->
     <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin />
@@ -17,19 +20,19 @@
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://smartfoodai.app/" />
-    <meta property="og:title" content="SmartFood AI | Reduce Food Waste. Feed Lives." />
+    <meta property="og:url" content="https://smartfood-ai-frontend.vercel.app/" />
+    <meta property="og:title" content="SmartFood AI – Intelligent Food Redistribution &amp; Hunger Prediction Platform" />
     <meta property="og:description" content="Intelligent Food Redistribution &amp; Hunger Prediction Platform. Connect donors, NGOs, and volunteers." />
-    <meta property="og:image" content="https://smartfoodai.app/favicon.svg" />
+    <meta property="og:image" content="https://smartfood-ai-frontend.vercel.app/icons/icon-512.png" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="SmartFood AI" />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@SmartFoodAI" />
-    <meta name="twitter:title" content="SmartFood AI | Reduce Food Waste. Feed Lives." />
+    <meta name="twitter:title" content="SmartFood AI – Intelligent Food Redistribution &amp; Hunger Prediction Platform" />
     <meta name="twitter:description" content="Intelligent Food Redistribution &amp; Hunger Prediction Platform." />
-    <meta name="twitter:image" content="https://smartfoodai.app/favicon.svg" />
+    <meta name="twitter:image" content="https://smartfood-ai-frontend.vercel.app/icons/icon-512.png" />
 
     <!-- PWA / App icons -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -66,17 +69,45 @@
     <link rel="apple-touch-startup-image" href="/splash/splash-ipad-pro-12.png"
       media="(device-width:1024px) and (device-height:1366px) and (-webkit-device-pixel-ratio:2)" />
 
-    <!-- Structured data: Organization / NGO -->
+    <!-- Structured data: WebSite + SoftwareApplication + NGO/Organization -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "NGO",
-        "name": "SmartFood AI",
-        "url": "https://smartfoodai.app/",
-        "logo": "https://smartfoodai.app/favicon.svg",
-        "description": "SmartFood AI is an intelligent food redistribution and hunger prediction platform connecting donors, NGOs, and volunteers to eliminate food waste and fight hunger.",
-        "sameAs": [
-          "https://twitter.com/SmartFoodAI"
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://smartfood-ai-frontend.vercel.app/#website",
+            "name": "SmartFood AI",
+            "alternateName": "SmartFood AI – Intelligent Food Redistribution & Hunger Prediction Platform",
+            "url": "https://smartfood-ai-frontend.vercel.app/",
+            "description": "SmartFood AI is an intelligent food redistribution and hunger prediction platform connecting donors, NGOs, and volunteers to eliminate food waste and fight hunger.",
+            "inLanguage": "en"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://smartfood-ai-frontend.vercel.app/#software",
+            "name": "SmartFood AI",
+            "url": "https://smartfood-ai-frontend.vercel.app/",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web, Android, Windows",
+            "description": "AI-powered platform connecting donors, NGOs, and volunteers to reduce food waste and predict hunger, with live GPS delivery tracking and AI-ranked donation matching.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          },
+          {
+            "@type": "NGO",
+            "@id": "https://smartfood-ai-frontend.vercel.app/#organization",
+            "name": "SmartFood AI",
+            "url": "https://smartfood-ai-frontend.vercel.app/",
+            "logo": "https://smartfood-ai-frontend.vercel.app/icons/icon-512.png",
+            "description": "SmartFood AI is an intelligent food redistribution and hunger prediction platform connecting donors, NGOs, and volunteers to eliminate food waste and fight hunger.",
+            "sameAs": [
+              "https://twitter.com/SmartFoodAI"
+            ]
+          }
         ]
       }
     </script>
