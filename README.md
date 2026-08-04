@@ -67,6 +67,42 @@ model.
 
 ---
 
+## 📁 Folder Structure
+
+```
+SmartFoodAI/
+├── backend/                 # Node.js + Express API
+│   ├── config/               # DB connection, env, third-party client setup
+│   ├── controllers/          # Route handlers (auth, donations, deliveries, admin, AI...)
+│   ├── middleware/           # Auth guards, RBAC, rate limiting, error handling
+│   ├── models/                # Mongoose schemas (User, Donation, Delivery, ...)
+│   ├── routes/                # Express routers, mounted per feature
+│   ├── services/              # Business logic (AI, ETA, route optimization, notifications)
+│   ├── utils/                  # Helpers, seed scripts
+│   └── server.js               # App entry point
+│
+├── frontend/                # React (Vite) SPA + PWA
+│   └── src/
+│       ├── components/         # Reusable UI components, by role/feature
+│       ├── pages/               # Route-level pages (donor/ngo/volunteer/admin)
+│       ├── store/                # Redux Toolkit slices
+│       ├── services/             # API client wrappers
+│       ├── hooks/, contexts/      # Custom hooks and React context providers
+│       └── i18n/                   # Localization (en/hi/kn/te)
+│
+├── mobile_flutter/          # Flutter app (Android/Windows) — primary mobile client
+│   └── lib/
+│       ├── core/, models/, providers/, screens/, widgets/
+│
+├── mobile/                  # Earlier Expo/React Native prototype
+├── docs/internal/           # Dev-session audit reports & working notes (not user docs)
+├── render.yaml               # Render deployment blueprint
+├── docker-compose.yml         # Local multi-container setup
+└── README.md
+```
+
+---
+
 ## 📸 Screenshots
 
 > _Add screenshots/GIFs here before publishing — recommended captures:_
@@ -208,7 +244,29 @@ Full step-by-step instructions: [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md).
 | [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md) | Render / Vercel / Docker deployment steps |
 | [`ADMIN_GUIDE.md`](ADMIN_GUIDE.md) | Admin Operations Center walkthrough |
 | [`USER_GUIDE.md`](USER_GUIDE.md) | Donor / NGO / Volunteer guide |
-| [`GO_LIVE_REPORT.md`](GO_LIVE_REPORT.md) | Production readiness scorecard |
+
+`docs/internal/` also contains dated audit and verification reports written during development —
+useful history, not required reading.
+
+---
+
+## 🔮 Future Enhancements
+
+- [ ] Multi-language voice input for the AI chatbot
+- [ ] SMS/WhatsApp notifications alongside push and email
+- [ ] Predictive donation matching using historical acceptance patterns
+- [ ] Public NGO impact pages (shareable, no login required)
+- [ ] Native iOS app (Flutter target already scaffolded for Android/Windows)
+- [ ] Offline-first donation logging for low-connectivity areas, synced on reconnect
+- [ ] Carbon-footprint / waste-diverted reporting for corporate donors
+
+---
+
+## 👤 Author Information
+
+**Navya Gangadhar**
+- GitHub: [@NAVYA2003-nav](https://github.com/NAVYA2003-nav)
+- Email: [navya.gangadhar4@gmail.com](mailto:navya.gangadhar4@gmail.com)
 
 ---
 

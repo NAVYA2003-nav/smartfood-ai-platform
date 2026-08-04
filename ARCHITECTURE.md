@@ -177,5 +177,5 @@ SmartFoodAI/
 - **Media** → Cloudinary (CDN, global edge delivery).
 - **Local dev** → `docker-compose.yml` spins up MongoDB + backend + frontend together.
 
-See `DEPLOYMENT_GUIDE.md` for step-by-step instructions and `DEPLOYMENT_READINESS_REPORT.md` for
-the verification checklist.
+See `DEPLOYMENT_GUIDE.md` for step-by-step instructions and `docs/internal/DEPLOYMENT_READINESS_REPORT.md`
+for the verification checklist.

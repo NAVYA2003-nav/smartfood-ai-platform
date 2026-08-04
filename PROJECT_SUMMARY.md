@@ -78,5 +78,5 @@ logistics tracking.
 
 ## 7. Status
 
-**SmartFood AI v1.0 — Production Ready.** See `GO_LIVE_REPORT.md` for the full readiness scorecard
-and launch recommendation.
+**SmartFood AI v1.0 — Production Ready.** See `docs/internal/GO_LIVE_REPORT.md` for the full
+readiness scorecard and launch recommendation.

@@ -113,7 +113,7 @@ The backend Dockerfile runs as a non-root user and includes a `HEALTHCHECK` agai
 
 ## 5. Post-Deploy Smoke Test
 
-Run through `GO_LIVE_REPORT.md`'s smoke-test checklist, or quickly verify:
+Run through `docs/internal/GO_LIVE_REPORT.md`'s smoke-test checklist, or quickly verify:
 
 ```bash
 curl https://<backend>/api/health
