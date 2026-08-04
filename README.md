@@ -105,25 +105,86 @@ SmartFoodAI/
 
 ## 📸 Screenshots
 
-> _Add screenshots/GIFs here before publishing — recommended captures:_
-> - Landing page
-> - Donor dashboard + "Donate Food" form
-> - NGO "Available Food" + AI recommendations
-> - Volunteer delivery navigation/map
-> - Admin Live Map / Command Center
-> - AI Center
-> - Mobile app (Donor/NGO/Volunteer screens)
+All screenshots below are captured from the live app running against seeded demo data — nothing
+staged or mocked.
 
-```
-docs/screenshots/
-├── landing.png
-├── donor-dashboard.png
-├── ngo-available-food.png
-├── volunteer-navigation.png
-├── admin-live-map.png
-├── ai-center.png
-└── mobile-app.png
-```
+### Landing Page
+
+The public marketing page — live platform stats, role-based CTAs, and a real-time donation ticker.
+
+<img src="docs/screenshots/landing.png" alt="SmartFood AI landing page" width="800">
+
+### Authentication
+
+One-click demo-account sign-in for reviewers, plus a role-aware registration flow (Donor / NGO / Volunteer).
+
+<table>
+<tr>
+<td><img src="docs/screenshots/login.png" alt="Login page with demo account picker" width="420"></td>
+<td><img src="docs/screenshots/register.png" alt="Role-based registration form" width="420"></td>
+</tr>
+</table>
+
+### Role Dashboards
+
+Every role — Donor, NGO, Volunteer, Admin — gets a purpose-built dashboard with live stats, recent
+activity, and role-specific quick actions.
+
+<img src="docs/screenshots/dashboards.png" alt="Donor, NGO, Volunteer, and Admin dashboards" width="900">
+
+### Create a Donation
+
+Donors log surplus food in seconds — quantity, category, expiry window, and pickup details, matched
+to an NGO automatically.
+
+<img src="docs/screenshots/create-donation.png" alt="Create donation form" width="800">
+
+### AI-Ranked NGO Recommendations
+
+Every available donation is scored live (0–100) against an NGO's real location, capacity, expiry
+urgency, and volunteer availability — no placeholders, no static ranking.
+
+<img src="docs/screenshots/ai-recommendations.png" alt="AI-ranked donation recommendations for NGOs" width="800">
+
+### Live Delivery Tracking
+
+The Admin Live Map plots every donor, NGO, volunteer, and active delivery on real OpenStreetMap
+tiles via Leaflet, refreshing every 10 seconds.
+
+<img src="docs/screenshots/live-tracking.png" alt="Admin live map with real-time GPS tracking" width="800">
+
+### QR Pickup Verification
+
+Every donation gets a signed, single-use QR code that a volunteer scans to confirm pickup —
+preventing delivery fraud without any manual approval step.
+
+<img src="docs/screenshots/qr-verification.png" alt="Donation QR code for pickup verification" width="500">
+
+### Impact Analytics
+
+Per-role analytics — donations over time, meals saved, CO₂ and water saved, category and status
+breakdowns — powered by Recharts.
+
+<img src="docs/screenshots/analytics.png" alt="Donor impact analytics dashboard" width="800">
+
+### AI Operations Centre
+
+Five independently trained ML models — Delivery ETA, Demand Forecasting, Hunger Prediction, Smart
+Route Optimization, and Food Waste Prediction — monitored and retrained from one admin screen.
+
+<img src="docs/screenshots/ai-operations-center.png" alt="Admin AI Operations Centre with five ML models" width="800">
+
+### Light & Dark Mode
+
+Every screen — not just the marketing pages — fully supports dark mode.
+
+<img src="docs/screenshots/theme-modes.png" alt="Light mode and dark mode side by side" width="900">
+
+### Mobile App (Flutter)
+
+The Flutter app (Android + Windows, `mobile_flutter/`) mirrors all four role dashboards natively —
+see [`DOWNLOAD_APP`](frontend/src/pages/DownloadApp.jsx) in-app or build from source. Screenshot
+coming soon — add one at `docs/screenshots/mobile-app.png` and it'll slot in here.
 
 ---
 
@@ -223,14 +284,15 @@ Full step-by-step instructions: [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md).
 
 | Role | Email | Password |
 |---|---|---|
-| Admin | `admin@demo.com` | `Demo@1234` |
+| Admin | `admin@smartfoodai.com` | `Admin@123` |
 | Donor | `donor@demo.com` | `Demo@1234` |
 | NGO | `ngo@demo.com` | `Demo@1234` |
 | Volunteer | `volunteer@demo.com` | `Demo@1234` |
 
-> Seed these via `node backend/utils/seedData.js`. **Never use these credentials in a production
-> deployment with real user data** — change or remove demo accounts before going live with real
-> users.
+> The admin account is created automatically on server startup (see
+> `backend/utils/ensureAdmin.js`); donor/NGO/volunteer demo accounts are seeded via
+> `node backend/utils/seedDemoData.js`. **Never use these credentials in a production deployment
+> with real user data** — change or remove demo accounts before going live with real users.
 
 ---
 
