@@ -7,6 +7,12 @@ Reduce food waste. Feed lives. Connect donors, NGOs, and volunteers with AI-powe
 [![Version](https://img.shields.io/badge/version-1.0-blue)]()
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)]()
 
+**🔗 Live Demo:** [smartfood-ai-frontend.vercel.app](https://smartfood-ai-frontend.vercel.app)
+**⚙️ Backend API:** [smartfood-ai-backend.onrender.com/api](https://smartfood-ai-backend.onrender.com/api) ([health check](https://smartfood-ai-backend.onrender.com/api/health))
+
+> The backend runs on Render's free tier, which spins down after inactivity — the first request
+> after a period of idleness can take up to ~50s to wake it up. Subsequent requests are fast.
+
 ---
 
 ## 📖 Overview
@@ -269,14 +275,28 @@ docker compose up --build
 
 ## ☁️ Deployment
 
-SmartFood AI ships with ready-to-use deployment configs:
+**Live architecture:**
 
-- **`render.yaml`** — Render Blueprint deploying both backend (Node web service) and frontend
-  (static site) with every required environment variable enumerated.
-- **`frontend/vercel.json`** — Vercel config for deploying the frontend as a Vite SPA.
-- **`docker-compose.yml`** + per-app `Dockerfile`s — self-hosted/local deployment.
+| Service | Platform | URL |
+|---|---|---|
+| Frontend (React/Vite SPA) | Vercel | https://smartfood-ai-frontend.vercel.app |
+| Backend (Node/Express API + Socket.IO) | Render (free web service) | https://smartfood-ai-backend.onrender.com |
+| Database | MongoDB Atlas (free M0 cluster) | — |
+| Image storage | Cloudinary | — |
 
-Full step-by-step instructions: [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md).
+The backend is deployed straight from this repo's `backend/` directory (Node runtime, `npm ci
+--only=production` build, `node server.js` start, health check at `/api/health`, auto-deploy on
+push to `main`). The frontend is deployed from `frontend/` (Vite build, `dist/` output, SPA
+rewrites for React Router). `CLIENT_URL` on the backend and `VITE_API_URL`/`VITE_SOCKET_URL` on
+the frontend point at each other's live URLs so CORS and Socket.IO both work in production.
+
+Config used for this deployment:
+
+- **`render.yaml`** — Render Blueprint reference for the backend service.
+- **`frontend/vercel.json`** — Vercel config for the frontend Vite SPA.
+- **`docker-compose.yml`** + per-app `Dockerfile`s — self-hosted/local deployment alternative.
+
+Full step-by-step instructions to redeploy your own copy: [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md).
 
 ---
 
