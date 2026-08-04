@@ -25,6 +25,9 @@ const getTransporter = () => {
     pool: true,
     maxConnections: 5,
     maxMessages: 100,
+    // Some PaaS hosts (e.g. Render) resolve smtp.gmail.com to an IPv6 address
+    // they have no outbound route to (ENETUNREACH) — force IPv4.
+    family: 4,
     connectionTimeout: 10_000,
     greetingTimeout: 10_000,
     socketTimeout: 15_000,
